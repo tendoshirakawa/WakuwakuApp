@@ -1,0 +1,17 @@
+namespace WakuwakuApp.Api.Models;
+
+/// <summary>
+/// The number of clicks in one minute. MinuteOffset is the number of minutes after the start of the range.
+/// </summary>
+public record MinuteOffsetCount(int MinuteOffset, int Count);
+
+/// <summary>
+/// The clicks in one minute of the graph. This is one bar.
+/// </summary>
+public record MinuteClicks(DateTime Minute, int Count);
+
+/// <summary>
+/// The data for the graph. From is included and To is not.
+/// </summary>
+// 学習メモ: これは DB のテーブルではなく、計算した結果を入れる型。テーブルと違って中身を画面に見せる前提なので、そのまま JSON で返す。
+public record ClickStats(DateTime From, DateTime To, IReadOnlyList<MinuteClicks> Minutes);

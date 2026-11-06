@@ -21,6 +21,9 @@ builder.Services.AddSingleton(TimeProvider.System);
 // AddScoped creates a new instance for each HTTP request.
 builder.Services.AddScoped<IClickRepository, ClickRepository>();
 builder.Services.AddScoped<IClickService, ClickService>();
+builder.Services.AddScoped<IEventSettingRepository, EventSettingRepository>();
+builder.Services.AddScoped<ISettingsService, SettingsService>();
+builder.Services.AddScoped<IStatsService, StatsService>();
 
 var app = builder.Build();
 

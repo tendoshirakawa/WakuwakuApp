@@ -1,0 +1,69 @@
+using Microsoft.EntityFrameworkCore;
+using WakuwakuApp.Api.Data;
+using WakuwakuApp.Api.Models;
+using WakuwakuApp.Api.Repositories;
+
+namespace WakuwakuApp.Tests;
+
+/// <summary>
+/// Runs the real SQL on LocalDB. Each test class instance creates its own database and deletes it afterwards.
+/// </summary>
+// 学習メモ: これは偽物を使わない統合テスト。DATEDIFF や境界の条件は SQL Server の中で動くので、本物の DB でないと確かめられない。
+// IAsyncLifetime は xUnit の仕組みで、各テストの前に InitializeAsync、後に DisposeAsync を呼ぶ。
+public class ClickRepositoryTests : IAsyncLifetime
+{
+    private static readonly DateTime From = new(2026, 1, 10, 10, 0, 0, DateTimeKind.Utc);
+    private static readonly DateTime To = From.AddMinutes(2);
+
+    private readonly AppDbContext dbContext = new(
+        new DbContextOptionsBuilder<AppDbContext>()
+            .UseSqlServer(
+                $@"Server=(localdb)\MSSQLLocalDB;Database=WakuwakuApp_Test_{Guid.NewGuid():N};Trusted_Connection=True")
+            .Options);
+
+    public Task InitializeAsync() => dbContext.Database.EnsureCreatedAsync();
+
+    public async Task DisposeAsync()
+    {
+        await dbContext.Database.EnsureDeletedAsync();
+        await dbContext.DisposeAsync();
+    }
+
+    private async Task AddClicksAsync(params DateTime[] times)
+    {
+        dbContext.Clicks.AddRange(times.Select(time => new Click { ClientId = Guid.NewGuid(), ClickedAt = time }));
+        await dbContext.SaveChangesAsync();
+    }
+
+    [Fact]
+    public async Task Clicks_are_counted_by_minute_and_the_range_excludes_its_end()
+    {
+        await AddClicksAsync(
+            From.AddMilliseconds(-100), // Before the range.
+            From,                       // The first moment of minute 0.
+            From.AddSeconds(59.9),      // The last moment of minute 0.
+            From.AddMinutes(1),         // The first moment of minute 1.
+            To);                        // The end of the range is not included.
+        var repository = new ClickRepository(dbContext);
+
+        var counts = await repository.GetCountsPerMinuteAsync(From, To, CancellationToken.None);
+
+        Assert.Equal(
+            [new MinuteOffsetCount(0, 2), new MinuteOffsetCount(1, 1)],
+            counts.OrderBy(c => c.MinuteOffset));
+    }
+
+    [Fact]
+    public async Task Times_read_from_the_database_are_marked_as_utc()
+    {
+        await AddClicksAsync(From);
+        var repository = new EventSettingRepository(dbContext);
+        await repository.SaveGraphRangeAsync(From, To, CancellationToken.None);
+
+        var click = await dbContext.Clicks.AsNoTracking().SingleAsync();
+        var setting = await repository.GetAsync(CancellationToken.None);
+
+        Assert.Equal(DateTimeKind.Utc, click.ClickedAt.Kind);
+        Assert.Equal(DateTimeKind.Utc, setting.GraphStartAt!.Value.Kind);
+    }
+}

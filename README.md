@@ -19,3 +19,11 @@ dotnet run --launch-profile https
 ```
 
 Then open https://localhost:7121.
+
+## Run the tests
+
+Run this command in the repository root. The integration tests need SQL Server LocalDB.
+
+```
+dotnet test
+```

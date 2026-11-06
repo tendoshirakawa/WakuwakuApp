@@ -3,7 +3,7 @@ using WakuwakuApp.Api.Models;
 namespace WakuwakuApp.Api.Repositories;
 
 /// <summary>
-/// Saves clicks. Other code uses this interface so it does not
+/// Saves clicks and reads the counts for the graph. Other code uses this interface so it does not
 /// depend on the database, and unit tests can replace it with a fake.
 /// </summary>
 // 学習メモ: インターフェースを挟む一番の理由は、テストで偽物に差し替えるため。
@@ -13,4 +13,13 @@ namespace WakuwakuApp.Api.Repositories;
 public interface IClickRepository
 {
     Task AddAsync(Click click, CancellationToken cancellationToken);
+
+    /// <summary>
+    /// Returns the number of clicks in each minute from "from" up to, but not including, "to".
+    /// Minutes with no clicks are not returned. "from" must be on a whole minute.
+    /// </summary>
+    Task<IReadOnlyList<MinuteOffsetCount>> GetCountsPerMinuteAsync(
+        DateTime from,
+        DateTime to,
+        CancellationToken cancellationToken);
 }

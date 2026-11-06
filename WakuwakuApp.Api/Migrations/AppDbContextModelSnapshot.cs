@@ -42,6 +42,31 @@ namespace WakuwakuApp.Api.Migrations
 
                     b.ToTable("Clicks");
                 });
+
+            modelBuilder.Entity("WakuwakuApp.Api.Models.EventSetting", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int");
+
+                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("Id"));
+
+                    b.Property<DateTime?>("GraphEndAt")
+                        .HasColumnType("datetime2");
+
+                    b.Property<DateTime?>("GraphStartAt")
+                        .HasColumnType("datetime2");
+
+                    b.HasKey("Id");
+
+                    b.ToTable("EventSettings");
+
+                    b.HasData(
+                        new
+                        {
+                            Id = 1
+                        });
+                });
 #pragma warning restore 612, 618
         }
     }

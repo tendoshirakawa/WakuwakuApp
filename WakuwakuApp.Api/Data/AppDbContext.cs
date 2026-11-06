@@ -10,6 +10,13 @@ namespace WakuwakuApp.Api.Data;
 public class AppDbContext(DbContextOptions<AppDbContext> options) : DbContext(options)
 {
     public DbSet<Click> Clicks => Set<Click>();
+    public DbSet<EventSetting> EventSettings => Set<EventSetting>();
+
+    // All times in the app are UTC, so every DateTime uses the same converter.
+    protected override void ConfigureConventions(ModelConfigurationBuilder configurationBuilder)
+    {
+        configurationBuilder.Properties<DateTime>().HaveConversion<UtcDateTimeConverter>();
+    }
 
     // Sets the table rules that cannot be worked out from the model classes alone.
     // After changing these rules, add a new migration to update the database.
@@ -20,6 +27,12 @@ public class AppDbContext(DbContextOptions<AppDbContext> options) : DbContext(op
             // Makes it fast to find the clicks in a time range for the graphs.
             // 学習メモ: インデックスは本の索引のようなもの。グラフは時刻の範囲で検索するので ClickedAt に作る。
             entity.HasIndex(c => c.ClickedAt);
+        });
+
+        modelBuilder.Entity<EventSetting>(entity =>
+        {
+            // 学習メモ: HasData は初期データ。マイグレーションで1行が入るので、アプリは「行がない場合」を考えなくて済む。
+            entity.HasData(new EventSetting { Id = EventSetting.SingleRowId });
         });
     }
 }

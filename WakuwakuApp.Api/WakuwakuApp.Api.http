@@ -8,3 +8,17 @@ Content-Type: application/json
 }
 
 ###
+
+GET {{WakuwakuApp.Api_HostAddress}}/api/stats
+
+###
+
+PUT {{WakuwakuApp.Api_HostAddress}}/api/settings/graph-range
+Content-Type: application/json
+
+{
+  "startAt": "2026-11-06T10:00:00Z",
+  "endAt": "2026-11-06T12:00:00Z"
+}
+
+###
