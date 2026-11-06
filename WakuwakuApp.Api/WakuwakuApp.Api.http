@@ -1,6 +1,10 @@
 @WakuwakuApp.Api_HostAddress = http://localhost:5152
 
-GET {{WakuwakuApp.Api_HostAddress}}/weatherforecast/
-Accept: application/json
+POST {{WakuwakuApp.Api_HostAddress}}/api/sessions/1/clicks
+Content-Type: application/json
+
+{
+  "clientId": "11111111-1111-1111-1111-111111111111"
+}
 
 ###

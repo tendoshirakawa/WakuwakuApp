@@ -1,0 +1,192 @@
+<!doctype html>
+<html lang="ja">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>わくわく計測アプリ</title>
+  <style>
+    :root {
+      --background: #f9eeff;
+      --pink: #ff69b4;
+      --pink-light: #ff8fcb;
+      --orange: #ff9a76;
+      --text: #777;
+      --text-light: #888;
+    }
+
+    * {
+      box-sizing: border-box;
+    }
+
+    body {
+      min-height: 100vh;
+      min-height: 100dvh;
+      margin: 0;
+      padding: 28px 16px 32px;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      background: var(--background);
+      color: var(--text);
+      font-family: "Hiragino Sans", "Yu Gothic UI", "Noto Sans JP", "Noto Sans Ethiopic", "Nyala", sans-serif;
+      text-align: center;
+    }
+
+    h1 {
+      margin: 0;
+      color: var(--pink);
+      font-size: 24px;
+    }
+
+    .title-en {
+      margin: 8px 0 20px;
+      color: var(--pink-light);
+      font-size: 11px;
+    }
+
+    .lead {
+      margin: 0;
+      font-size: 14px;
+    }
+
+    .lead-en {
+      margin: 12px 0 0;
+      color: var(--text-light);
+      font-size: 10px;
+    }
+
+    .stage {
+      flex: 1;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      padding-top: 40px;
+    }
+
+    .balloon {
+      position: relative;
+      width: 100px;
+      height: 110px;
+      margin-bottom: 18px;
+      border-radius: 50% 50% 50% 50% / 45% 45% 55% 55%;
+      background: radial-gradient(circle at 32% 22%, #ffc2e2, #ff8cc8 58%, #e463a6);
+    }
+
+    .balloon::after {
+      content: "";
+      position: absolute;
+      left: 50%;
+      bottom: -9px;
+      width: 9px;
+      height: 10px;
+      border-radius: 2px;
+      background: #e85ca6;
+      transform: translateX(-50%);
+    }
+
+    .wakuwaku-button {
+      width: 100px;
+      height: 100px;
+      padding: 0;
+      border: 0;
+      border-radius: 50%;
+      background: linear-gradient(145deg, var(--pink), var(--orange));
+      box-shadow: 0 0 22px rgb(255 105 180 / 60%);
+      color: #fff;
+      font: inherit;
+      cursor: pointer;
+      touch-action: manipulation;
+      transition: transform 80ms ease;
+    }
+
+    .wakuwaku-button:active {
+      transform: scale(.94);
+    }
+
+    .wakuwaku-button:focus-visible {
+      outline: 3px solid #7c3aed;
+      outline-offset: 4px;
+    }
+
+    .button-label,
+    .button-label-en {
+      display: block;
+    }
+
+    .button-label {
+      font-size: 15px;
+      font-weight: 700;
+      line-height: 1.25;
+    }
+
+    .button-label-en {
+      margin-top: 4px;
+      font-size: 9px;
+      line-height: 1.2;
+    }
+
+    .wakuwaku-word {
+      min-height: 32px;
+      margin: 12px 0 0;
+      color: var(--pink);
+      font-size: 22px;
+      font-weight: 700;
+    }
+
+    .wakuwaku-word.is-showing {
+      animation: word-fade 900ms ease-out both;
+    }
+
+    .error-message {
+      margin: 8px 0 0;
+      color: #b42318;
+      font-size: 13px;
+    }
+
+    @keyframes word-fade {
+      from {
+        opacity: 0;
+        transform: translateY(6px);
+      }
+
+      25% {
+        opacity: 1;
+        transform: translateY(0);
+      }
+
+      to {
+        opacity: 0;
+      }
+    }
+
+    @media (prefers-reduced-motion: reduce) {
+      .wakuwaku-button {
+        transition: none;
+      }
+
+      .wakuwaku-word.is-showing {
+        animation: none;
+      }
+    }
+  </style>
+</head>
+<body>
+  <h1>わくわく計測アプリ</h1>
+  <p class="title-en">Excitement Measurement App</p>
+  <p class="lead">みんなの「わくわく」で風船をふくらまそう!</p>
+  <p class="lead-en">Let's inflate the balloon with everyone's excitement!</p>
+
+  <main class="stage">
+    <div class="balloon" aria-hidden="true"></div>
+    <button id="click-button" class="wakuwaku-button" type="button">
+      <span class="button-label">わくわく<br>ボタン</span>
+      <span class="button-label-en">Excitement<br>Button</span>
+    </button>
+    <p id="wakuwaku-word" class="wakuwaku-word" dir="auto" aria-live="polite"></p>
+    <p id="error-message" class="error-message" role="alert" hidden>保存できませんでした</p>
+  </main>
+
+  <script src="app.js"></script>
+</body>
+</html>
