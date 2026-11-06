@@ -3,6 +3,8 @@
 // The color of a minute that belongs to no session.
 const NO_SEGMENT_COLOR = "#ff8cc8";
 
+const RECONNECT_DELAY_MS = 5000;
+
 const chartTitle = document.getElementById("chart-title");
 const chartCanvas = document.getElementById("click-chart");
 const errorMessage = document.getElementById("error-message");
@@ -30,6 +32,15 @@ let isCumulativeView = false;
 
 // The last saved viewer count, used to put the input back after a failed save.
 let savedViewerCount = "";
+
+// Whether a form has changes that have not been saved. Updates from other pages leave these forms alone.
+let hasUnsavedViewerCount = false;
+let hasUnsavedRange = false;
+let hasUnsavedSegments = false;
+
+// The current problems, one for each cause, such as "graph" or "realtime".
+// 学習メモ: エラーの原因ごとに Map に入れる。1つが直っても、まだ続いている別の問題の表示は残せる。
+const errors = new Map();
 
 // 学習メモ: Chart は graph.html で読み込んだ Chart.js が用意する。最初は空のグラフを作り、データはあとから入れる。
 // CDN から読み込めないと Chart がなく、ここで止まると設定欄まで動かなくなる。そのため typeof で先に確かめている。
@@ -75,9 +86,59 @@ function toUtc(inputValue) {
   return inputValue ? new Date(inputValue).toISOString() : null;
 }
 
-function showError(message) {
-  errorMessage.textContent = message;
-  errorMessage.hidden = false;
+function setError(cause, message) {
+  errors.set(cause, message);
+  drawErrors();
+}
+
+function clearError(cause) {
+  errors.delete(cause);
+  drawErrors();
+}
+
+function drawErrors() {
+  const text = [...errors.values()].join(" / ");
+
+  // The text is set only when it changes, because a screen reader may read the alert again.
+  if (errorMessage.textContent !== text) {
+    errorMessage.textContent = text;
+  }
+  errorMessage.hidden = errors.size === 0;
+}
+
+// Wraps a load function so that only one copy runs at a time.
+// A call made during a run queues one more run. Every caller gets the result of the first run that starts after the call.
+// 学習メモ: 通知のたびに取得すると、応答が遅いときにリクエストが積み上がり、順番も入れ替わる。
+// 1つずつ実行すれば順番は入れ替わらない。何回通知が来ても、終わったあとに1回取れば最新になる。
+// 呼び出した人は、自分の呼び出しのあとに始まった取得の結果を受け取る。だから通知が続いても待ちが終わらなくなることはない。
+function runOneAtATime(load) {
+  let running = null;
+  let queued = null;
+
+  function start() {
+    running = load().finally(() => {
+      running = null;
+    });
+    return running;
+  }
+
+  function startQueued() {
+    queued = null;
+    return start();
+  }
+
+  return function () {
+    // This check comes first. There is a gap between one run ending and the queued run starting,
+    // and a call in that gap must not start a second run.
+    if (queued) {
+      return queued;
+    }
+    if (!running) {
+      return start();
+    }
+    queued = running.then(startQueued, startQueued);
+    return queued;
+  };
 }
 
 async function getJson(url) {
@@ -89,9 +150,9 @@ async function getJson(url) {
 }
 
 // Reads the graph data from the API and redraws the graph. Returns whether the graph was updated.
-async function loadGraph() {
+const loadGraph = runOneAtATime(async () => {
   if (!chart) {
-    showError("グラフの部品を読み込めませんでした。ネットワークを確認してください");
+    setError("graph", "グラフの部品を読み込めませんでした。ネットワークを確認してください");
     return false;
   }
 
@@ -101,13 +162,13 @@ async function loadGraph() {
     [latestStats, latestSegments] = await Promise.all([getJson("/api/stats"), getJson("/api/segments")]);
     drawLegend();
     drawChart();
-    errorMessage.hidden = true;
+    clearError("graph");
     return true;
   } catch {
-    showError("グラフを読み込めませんでした");
+    setError("graph", "グラフを読み込めませんでした");
     return false;
   }
-}
+});
 
 // Shows the sessions inside the graph range in time order, such as "14:53-15:07 Azbil".
 function drawLegend() {
@@ -175,24 +236,37 @@ function toggleView() {
 }
 
 // Puts the saved settings into the viewer input and the range form.
-async function loadSettings() {
+// 学習メモ: フォーカスではなく「未保存の変更があるか」で判断する。
+// フォーカスで判断すると、別の欄の反映で通知が来たときに、書きかけの欄が DB の値で消えてしまう。
+const loadSettings = runOneAtATime(async () => {
   try {
     const settings = await getJson("/api/settings");
-    viewerCount.value = settings.viewerCount ?? "";
-    savedViewerCount = viewerCount.value;
-    if (settings.graphStartAt && settings.graphEndAt) {
+    savedViewerCount = String(settings.viewerCount ?? "");
+
+    if (!hasUnsavedViewerCount) {
+      viewerCount.value = savedViewerCount;
+    }
+    if (settings.graphStartAt && settings.graphEndAt && !hasUnsavedRange) {
       rangeStart.value = toInputValue(settings.graphStartAt);
       rangeEnd.value = toInputValue(settings.graphEndAt);
     }
+    clearError("settings");
   } catch {
-    showError("設定を読み込めませんでした");
+    setError("settings", "設定を読み込めませんでした");
   }
-}
+});
 
 // Builds one row of the form for each session.
-async function loadSegmentForm() {
+const loadSegmentForm = runOneAtATime(async () => {
   try {
     const segments = await getJson("/api/segments");
+    clearError("segments");
+
+    // Rebuilding the rows would lose changes that have not been saved.
+    if (hasUnsavedSegments) {
+      return;
+    }
+
     const rows = segments.map((segment) => {
       // 学習メモ: content.cloneNode(true) で template の中身を丸ごと複製する。行の id は dataset に持たせる。
       const row = segmentRowTemplate.content.cloneNode(true).querySelector(".segment-row");
@@ -214,12 +288,63 @@ async function loadSegmentForm() {
     });
     segmentRows.replaceChildren(...rows);
   } catch {
-    showError("セッションを読み込めませんでした");
+    setError("segments", "セッションを読み込めませんでした");
   }
+});
+
+// Brings the whole page up to date.
+function refreshAll() {
+  loadSettings();
+  loadSegmentForm();
+  loadGraph();
+}
+
+// Opens the connection that tells this page when the data changes.
+// 学習メモ: connection.on で「この名前の通知が来たら、この関数を動かす」と登録する。名前は SignalRGraphNotifier と同じにする。
+// withAutomaticReconnect の既定は4回試すと諦め、最初の接続の失敗は再試行しない。
+// 面接のデモでは回線が切れることもあるので、再接続は諦めないようにし、最初の接続は自分で再試行している。
+// 切れている間の変化は届かないので、つながったあとで全部読み直す。
+function startRealtime() {
+  if (typeof signalR === "undefined") {
+    setError("realtime", "リアルタイム更新の部品を読み込めませんでした。再読み込みしてください");
+    return;
+  }
+
+  const connection = new signalR.HubConnectionBuilder()
+    .withUrl("/hubs/wakuwaku")
+    .withAutomaticReconnect({
+      nextRetryDelayInMilliseconds: (context) => (context.previousRetryCount === 0 ? 0 : RECONNECT_DELAY_MS)
+    })
+    .build();
+
+  async function connect() {
+    try {
+      await connection.start();
+      clearError("realtime");
+      refreshAll();
+    } catch {
+      setError("realtime", "サーバーに接続できません。再接続しています");
+      setTimeout(connect, RECONNECT_DELAY_MS);
+    }
+  }
+
+  connection.on("ClicksChanged", loadGraph);
+  connection.on("SettingsChanged", refreshAll);
+  connection.onreconnecting(() => setError("realtime", "接続が切れました。再接続しています"));
+  connection.onreconnected(() => {
+    clearError("realtime");
+    refreshAll();
+  });
+  connection.onclose(() => {
+    setError("realtime", "接続が切れました。再接続しています");
+    setTimeout(connect, RECONNECT_DELAY_MS);
+  });
+
+  connect();
 }
 
 // Sends a form to the API, then redraws the graph and shows the result next to the Apply button.
-async function applySettings(url, body, submitButton, message, invalidText) {
+async function applySettings(url, body, submitButton, message, invalidText, onSaved) {
   message.textContent = "";
   submitButton.disabled = true;
 
@@ -237,6 +362,8 @@ async function applySettings(url, body, submitButton, message, invalidText) {
     if (!response.ok) {
       throw new Error(`HTTP ${response.status}`);
     }
+
+    onSaved();
 
     // The values are saved at this point, so a failed redraw is reported separately.
     const isUpdated = await loadGraph();
@@ -266,7 +393,7 @@ async function saveViewerCount() {
 
     if (response.status === 400) {
       viewerCount.value = savedViewerCount;
-      showError("視聴者数は1から1,000,000までの整数で入力してください");
+      setError("viewerCount", "視聴者数は1から1,000,000までの整数で入力してください");
       return;
     }
     if (!response.ok) {
@@ -274,14 +401,28 @@ async function saveViewerCount() {
     }
 
     savedViewerCount = value;
+    clearError("viewerCount");
     await loadGraph();
   } catch {
     // Going back to the saved value keeps the page the same as the database,
     // and lets the same number be entered again to retry.
     viewerCount.value = savedViewerCount;
-    showError("視聴者数を保存できませんでした");
+    setError("viewerCount", "視聴者数を保存できませんでした");
   } finally {
     viewerCount.readOnly = false;
+    hasUnsavedViewerCount = false;
+
+    // A message from another page may have been skipped during the save.
+    loadSettings();
+  }
+}
+
+// 学習メモ: 値を打ってフォーカスを外すと、blur の前に change が起きて保存される。
+// ただし打ち直して元の値に戻したときは change が起きないので、ここで未保存の印を消す。
+function cancelViewerCountEdit() {
+  if (!viewerCount.readOnly) {
+    hasUnsavedViewerCount = false;
+    viewerCount.value = savedViewerCount;
   }
 }
 
@@ -292,7 +433,11 @@ function saveRange(event) {
     { startAt: toUtc(rangeStart.value), endAt: toUtc(rangeEnd.value) },
     rangeSubmit,
     rangeMessage,
-    "終了は開始より後で、範囲は24時間以内にしてください");
+    "終了は開始より後で、範囲は24時間以内にしてください",
+    () => {
+      hasUnsavedRange = false;
+      loadSettings();
+    });
 }
 
 function saveSegments(event) {
@@ -308,14 +453,30 @@ function saveSegments(event) {
     { segments },
     segmentSubmit,
     segmentMessage,
-    "名前を入れ、開始と終了は両方入れて、終了を開始より後にし、時間が重ならないようにしてください");
+    "名前を入れ、開始と終了は両方入れて、終了を開始より後にし、時間が重ならないようにしてください",
+    () => {
+      hasUnsavedSegments = false;
+      loadSegmentForm();
+    });
 }
+
+// 学習メモ: input は1文字ごとに起きる。行はあとから作られるが、イベントは親の form まで伝わるので form で受け取れる。
+rangeForm.addEventListener("input", () => {
+  hasUnsavedRange = true;
+});
+segmentForm.addEventListener("input", () => {
+  hasUnsavedSegments = true;
+});
+viewerCount.addEventListener("input", () => {
+  hasUnsavedViewerCount = true;
+  clearError("viewerCount");
+});
+viewerCount.addEventListener("blur", cancelViewerCountEdit);
 
 rangeForm.addEventListener("submit", saveRange);
 segmentForm.addEventListener("submit", saveSegments);
 viewToggle.addEventListener("click", toggleView);
 viewerCount.addEventListener("change", saveViewerCount);
 
-loadSettings();
-loadSegmentForm();
-loadGraph();
+refreshAll();
+startRealtime();

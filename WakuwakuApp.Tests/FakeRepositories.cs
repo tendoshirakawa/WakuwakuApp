@@ -1,5 +1,6 @@
 using WakuwakuApp.Api.Models;
 using WakuwakuApp.Api.Repositories;
+using WakuwakuApp.Api.Services;
 
 namespace WakuwakuApp.Tests;
 
@@ -9,8 +10,19 @@ public class FakeClickRepository(params MinuteOffsetCount[] counts) : IClickRepo
 {
     public DateTime? RequestedFrom { get; private set; }
     public DateTime? RequestedTo { get; private set; }
+    public Click? SavedClick { get; private set; }
+    public Exception? SaveError { get; init; }
 
-    public Task AddAsync(Click click, CancellationToken cancellationToken) => Task.CompletedTask;
+    public Task AddAsync(Click click, CancellationToken cancellationToken)
+    {
+        if (SaveError is not null)
+        {
+            return Task.FromException(SaveError);
+        }
+
+        SavedClick = click;
+        return Task.CompletedTask;
+    }
 
     public Task<IReadOnlyList<MinuteOffsetCount>> GetCountsPerMinuteAsync(
         DateTime from,
@@ -25,10 +37,17 @@ public class FakeClickRepository(params MinuteOffsetCount[] counts) : IClickRepo
 
 public class FakeEventSettingRepository(EventSetting setting) : IEventSettingRepository
 {
+    public Exception? SaveError { get; init; }
+
     public Task<EventSetting> GetAsync(CancellationToken cancellationToken) => Task.FromResult(setting);
 
     public Task SaveGraphRangeAsync(DateTime startAt, DateTime endAt, CancellationToken cancellationToken)
     {
+        if (SaveError is not null)
+        {
+            return Task.FromException(SaveError);
+        }
+
         setting.GraphStartAt = startAt;
         setting.GraphEndAt = endAt;
         return Task.CompletedTask;
@@ -36,6 +55,11 @@ public class FakeEventSettingRepository(EventSetting setting) : IEventSettingRep
 
     public Task SaveViewerCountAsync(int viewerCount, CancellationToken cancellationToken)
     {
+        if (SaveError is not null)
+        {
+            return Task.FromException(SaveError);
+        }
+
         setting.ViewerCount = viewerCount;
         return Task.CompletedTask;
     }
@@ -44,6 +68,7 @@ public class FakeEventSettingRepository(EventSetting setting) : IEventSettingRep
 public class FakeSegmentRepository(params Segment[] segments) : ISegmentRepository
 {
     public IReadOnlyList<SegmentUpdate>? SavedUpdates { get; private set; }
+    public bool UpdateResult { get; init; } = true;
 
     public Task<IReadOnlyList<Segment>> GetAllAsync(CancellationToken cancellationToken) =>
         Task.FromResult<IReadOnlyList<Segment>>(segments);
@@ -51,6 +76,30 @@ public class FakeSegmentRepository(params Segment[] segments) : ISegmentReposito
     public Task<bool> UpdateAsync(IReadOnlyList<SegmentUpdate> updates, CancellationToken cancellationToken)
     {
         SavedUpdates = updates;
-        return Task.FromResult(true);
+        return Task.FromResult(UpdateResult);
+    }
+}
+
+public class FakeGraphNotifier : IGraphNotifier
+{
+    public int ClicksChangedCount { get; private set; }
+    public int SettingsChangedCount { get; private set; }
+    public Exception? SendError { get; set; }
+
+    public Task NotifyClicksChangedAsync(CancellationToken cancellationToken)
+    {
+        if (SendError is not null)
+        {
+            return Task.FromException(SendError);
+        }
+
+        ClicksChangedCount++;
+        return Task.CompletedTask;
+    }
+
+    public Task NotifySettingsChangedAsync(CancellationToken cancellationToken)
+    {
+        SettingsChangedCount++;
+        return Task.CompletedTask;
     }
 }

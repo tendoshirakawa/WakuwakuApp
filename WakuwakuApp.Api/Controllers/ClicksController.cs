@@ -28,7 +28,7 @@ public class ClicksController(IClickService clickService) : ControllerBase
         // [Required] has already rejected a missing ClientId, so Value is safe here.
         // 学習メモ: RecordAsync で F12 を押すと IClickService に、Ctrl+F12 を押すと実装の ClickService に移動する。
         // 行きは Controller → Service → Repository、帰りは逆の順で呼び出し元に戻る。
-        // Service は Task をそのまま返すので、保存の完了を待っているのはこの await。
+        // Service の処理全体(保存と印を付けるところまで)の完了を待っているのはこの await。
         await clickService.RecordAsync(request.ClientId!.Value, cancellationToken);
         return NoContent();
     }
