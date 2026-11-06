@@ -17,4 +17,9 @@ public class SettingsService(IEventSettingRepository settingRepository) : ISetti
     {
         return settingRepository.SaveGraphRangeAsync(startAt, endAt, cancellationToken);
     }
+
+    public Task SaveViewerCountAsync(int viewerCount, CancellationToken cancellationToken)
+    {
+        return settingRepository.SaveViewerCountAsync(viewerCount, cancellationToken);
+    }
 }

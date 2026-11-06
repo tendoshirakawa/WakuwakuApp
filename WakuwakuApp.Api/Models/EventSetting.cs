@@ -14,4 +14,7 @@ public class EventSetting
     // The time range shown on the graph, in UTC. Null until someone sets it.
     public DateTime? GraphStartAt { get; set; }
     public DateTime? GraphEndAt { get; set; }
+
+    // The number of people watching, entered by hand. Null until someone sets it.
+    public int? ViewerCount { get; set; }
 }

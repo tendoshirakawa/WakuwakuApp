@@ -1,4 +1,4 @@
-// Draws the per-minute and cumulative views of the graph, and saves the settings entered at the bottom of the page.
+// Draws the per-minute and cumulative views of the graph, and saves the settings entered on the page.
 
 // The color of a minute that belongs to no session.
 const NO_SEGMENT_COLOR = "#ff8cc8";
@@ -17,6 +17,8 @@ const segmentRows = document.getElementById("segment-rows");
 const segmentRowTemplate = document.getElementById("segment-row-template");
 const segmentSubmit = document.getElementById("segment-submit");
 const segmentMessage = document.getElementById("segment-message");
+const viewerCount = document.getElementById("viewer-count");
+const perViewer = document.getElementById("per-viewer");
 const viewToggle = document.getElementById("view-toggle");
 const viewToggleLabel = document.getElementById("view-toggle-label");
 const viewToggleLabelEn = document.getElementById("view-toggle-label-en");
@@ -25,6 +27,9 @@ const viewToggleLabelEn = document.getElementById("view-toggle-label-en");
 let latestStats = null;
 let latestSegments = [];
 let isCumulativeView = false;
+
+// The last saved viewer count, used to put the input back after a failed save.
+let savedViewerCount = "";
 
 // 学習メモ: Chart は graph.html で読み込んだ Chart.js が用意する。最初は空のグラフを作り、データはあとから入れる。
 // CDN から読み込めないと Chart がなく、ここで止まると設定欄まで動かなくなる。そのため typeof で先に確かめている。
@@ -144,6 +149,12 @@ function drawChart() {
   const colorById = new Map(latestSegments.map((segment) => [segment.id, segment.color]));
 
   chartTitle.textContent = `${formatDate(from)} ${formatTime(from)} 〜 ${end} ${description}`;
+  // The clicks per viewer are shown only in the cumulative view, between the title and the graph.
+  // The line stays on the page when empty, so that the graph and the button do not move when the view changes.
+  const clicksPerViewer = latestStats.clicksPerViewer;
+  perViewer.textContent = isCumulativeView && clicksPerViewer !== null
+    ? `1人あたり ${clicksPerViewer.toFixed(1)} クリック Clicks per viewer`
+    : "";
   chart.options.scales.y.title.text = isCumulativeView ? "積算クリック数 (Cumulative clicks)" : "クリック数 (Clicks)";
   chartCanvas.setAttribute("aria-label", isCumulativeView ? "積算クリック数の棒グラフ" : "1分ごとのクリック数の棒グラフ");
   chart.data.labels = latestStats.minutes.map((minute) => formatTime(new Date(minute.minute)));
@@ -163,10 +174,12 @@ function toggleView() {
   drawChart();
 }
 
-// Puts the saved range into the form.
-async function loadRangeForm() {
+// Puts the saved settings into the viewer input and the range form.
+async function loadSettings() {
   try {
     const settings = await getJson("/api/settings");
+    viewerCount.value = settings.viewerCount ?? "";
+    savedViewerCount = viewerCount.value;
     if (settings.graphStartAt && settings.graphEndAt) {
       rangeStart.value = toInputValue(settings.graphStartAt);
       rangeEnd.value = toInputValue(settings.graphEndAt);
@@ -235,6 +248,43 @@ async function applySettings(url, body, submitButton, message, invalidText) {
   }
 }
 
+// Saves the viewer count when the input is confirmed, then works out the clicks per viewer again.
+// 学習メモ: change は入力が確定したとき(Enter やフォーカスが外れたとき、増減の矢印を使ったとき)に起きる。入力の1文字ごとには起きない。
+async function saveViewerCount() {
+  // The value is read once, because the input could change while the request is running.
+  const value = viewerCount.value;
+  // 学習メモ: 送信中は入力を止める。連続で送るとサーバーの処理の順番が入れ替わり、DB と画面の値がずれることがあるため。
+  // disabled だとフォーカスが外れて矢印キーで続けて増やせないので、readOnly を使っている。
+  viewerCount.readOnly = true;
+
+  try {
+    const response = await fetch("/api/settings/viewer-count", {
+      method: "PUT",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ viewerCount: Number(value) })
+    });
+
+    if (response.status === 400) {
+      viewerCount.value = savedViewerCount;
+      showError("視聴者数は1から1,000,000までの整数で入力してください");
+      return;
+    }
+    if (!response.ok) {
+      throw new Error(`HTTP ${response.status}`);
+    }
+
+    savedViewerCount = value;
+    await loadGraph();
+  } catch {
+    // Going back to the saved value keeps the page the same as the database,
+    // and lets the same number be entered again to retry.
+    viewerCount.value = savedViewerCount;
+    showError("視聴者数を保存できませんでした");
+  } finally {
+    viewerCount.readOnly = false;
+  }
+}
+
 function saveRange(event) {
   event.preventDefault();
   applySettings(
@@ -264,7 +314,8 @@ function saveSegments(event) {
 rangeForm.addEventListener("submit", saveRange);
 segmentForm.addEventListener("submit", saveSegments);
 viewToggle.addEventListener("click", toggleView);
+viewerCount.addEventListener("change", saveViewerCount);
 
-loadRangeForm();
+loadSettings();
 loadSegmentForm();
 loadGraph();

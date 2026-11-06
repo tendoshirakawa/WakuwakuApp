@@ -57,6 +57,9 @@ namespace WakuwakuApp.Api.Migrations
                     b.Property<DateTime?>("GraphStartAt")
                         .HasColumnType("datetime2");
 
+                    b.Property<int?>("ViewerCount")
+                        .HasColumnType("int");
+
                     b.HasKey("Id");
 
                     b.ToTable("EventSettings");

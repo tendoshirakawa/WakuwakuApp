@@ -14,6 +14,7 @@ public record MinuteClicks(DateTime Minute, int Count, int Cumulative, int? Segm
 
 /// <summary>
 /// The data for the graph. From is included and To is not.
+/// ClicksPerViewer is the total for the range divided by the viewers. It is null if the viewers are not set.
 /// </summary>
 // 学習メモ: これは DB のテーブルではなく、計算した結果を入れる型。テーブルと違って中身を画面に見せる前提なので、そのまま JSON で返す。
-public record ClickStats(DateTime From, DateTime To, IReadOnlyList<MinuteClicks> Minutes);
+public record ClickStats(DateTime From, DateTime To, IReadOnlyList<MinuteClicks> Minutes, double? ClicksPerViewer);

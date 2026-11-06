@@ -4,7 +4,8 @@ using WakuwakuApp.Api.Repositories;
 namespace WakuwakuApp.Api.Services;
 
 /// <summary>
-/// Works out the graph range, fills in the minutes that have no clicks, and adds up the cumulative total.
+/// Works out the graph range, fills in the minutes that have no clicks, adds up the cumulative total,
+/// finds the session of each minute, and works out the clicks per viewer.
 /// </summary>
 public class StatsService(
     IClickRepository clickRepository,
@@ -40,7 +41,16 @@ public class StatsService(
             minutes.Add(new MinuteClicks(minute, count, cumulative, FindSegmentId(segments, minute)));
         }
 
-        return new ClickStats(from, to, minutes);
+        // 学習メモ: 分子はグラフの積算の最後の値と同じ。グラフに見えている数字と食い違わないようにしている。
+        // int どうしの割り算は小数が切り捨てられるので、double に変換してから割る。
+        // 保存のたびではなく取得のたびに計算するので、視聴者数を変えると過去の分も計算し直される。
+        // is { } viewers and > 0 は「null でなく、0 より大きいとき」だけ viewers に値が入るパターン。
+        // API は1以上しか受け付けないが、DB を直接変えられても、0 で割って Infinity になり JSON で失敗しないように確かめている。
+        double? clicksPerViewer = setting.ViewerCount is { } viewers and > 0
+            ? (double)cumulative / viewers
+            : null;
+
+        return new ClickStats(from, to, minutes, clicksPerViewer);
     }
 
     // 学習メモ: 開始は含み、終了は含まない。11:00 に終わるセッションと 11:00 に始まるセッションが並んでも、1分が2つに入らない。

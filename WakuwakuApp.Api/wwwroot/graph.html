@@ -59,6 +59,39 @@
       height: min(62vh, 520px);
     }
 
+    .viewers {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: center;
+      gap: 8px;
+      margin-bottom: 12px;
+      font-size: 13px;
+    }
+
+    .viewers-en {
+      font-size: 10px;
+    }
+
+    .viewers input {
+      width: 96px;
+      padding: 6px 8px;
+      border: 1px solid var(--border);
+      border-radius: 6px;
+      color: #333;
+      font: inherit;
+      font-size: 16px;
+      text-align: center;
+    }
+
+    .per-viewer {
+      min-height: 22px;
+      margin: 0 0 8px;
+      color: var(--pink);
+      font-size: 15px;
+      font-weight: 700;
+    }
+
     .legend {
       display: flex;
       flex-wrap: wrap;
@@ -194,10 +227,17 @@
     <h1>わくわくグラフ</h1>
     <p class="title-en">Excitement Graph</p>
 
+    <div class="viewers">
+      <label for="viewer-count">視聴者数 <span class="viewers-en">Viewers</span></label>
+      <input id="viewer-count" type="number" min="1" max="1000000" step="1" inputmode="numeric">
+      <span>人 <span class="viewers-en">people</span></span>
+    </div>
+
     <ul id="legend" class="legend"></ul>
 
     <main class="chart-card">
       <p id="chart-title" class="chart-title"></p>
+      <p id="per-viewer" class="per-viewer"></p>
       <div class="chart-area">
         <canvas id="click-chart" role="img" aria-label="1分ごとのクリック数の棒グラフ"></canvas>
       </div>

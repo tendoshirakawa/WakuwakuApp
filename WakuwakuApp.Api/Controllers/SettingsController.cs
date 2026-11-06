@@ -15,7 +15,7 @@ public class SettingsController(ISettingsService settingsService) : ControllerBa
     public async Task<SettingsResponse> Get(CancellationToken cancellationToken)
     {
         var setting = await settingsService.GetAsync(cancellationToken);
-        return new SettingsResponse(setting.GraphStartAt, setting.GraphEndAt);
+        return new SettingsResponse(setting.GraphStartAt, setting.GraphEndAt, setting.ViewerCount);
     }
 
     /// <summary>
@@ -32,6 +32,19 @@ public class SettingsController(ISettingsService settingsService) : ControllerBa
             request.StartAt!.Value.UtcDateTime,
             request.EndAt!.Value.UtcDateTime,
             cancellationToken);
+        return NoContent();
+    }
+
+    /// <summary>
+    /// Saves the number of viewers. This runs when the number on the graph page is changed.
+    /// </summary>
+    [HttpPut("viewer-count")]
+    public async Task<IActionResult> UpdateViewerCount(
+        UpdateViewerCountRequest request,
+        CancellationToken cancellationToken)
+    {
+        // [Required] has already rejected a missing value, so Value is safe here.
+        await settingsService.SaveViewerCountAsync(request.ViewerCount!.Value, cancellationToken);
         return NoContent();
     }
 }

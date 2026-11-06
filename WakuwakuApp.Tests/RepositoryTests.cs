@@ -68,6 +68,31 @@ public class RepositoryTests : IAsyncLifetime
     }
 
     [Fact]
+    public async Task Saving_the_viewers_keeps_the_graph_range()
+    {
+        var repository = new EventSettingRepository(dbContext);
+        await repository.SaveGraphRangeAsync(From, To, CancellationToken.None);
+
+        await repository.SaveViewerCountAsync(309, CancellationToken.None);
+
+        var setting = await repository.GetAsync(CancellationToken.None);
+        Assert.Equal(309, setting.ViewerCount);
+        Assert.Equal(From, setting.GraphStartAt);
+    }
+
+    [Fact]
+    public async Task Saving_the_graph_range_keeps_the_viewers()
+    {
+        var repository = new EventSettingRepository(dbContext);
+        await repository.SaveViewerCountAsync(309, CancellationToken.None);
+
+        await repository.SaveGraphRangeAsync(From, To, CancellationToken.None);
+
+        var setting = await repository.GetAsync(CancellationToken.None);
+        Assert.Equal(309, setting.ViewerCount);
+    }
+
+    [Fact]
     public async Task The_seed_data_has_three_sessions_with_no_times()
     {
         var segments = await new SegmentRepository(dbContext).GetAllAsync(CancellationToken.None);

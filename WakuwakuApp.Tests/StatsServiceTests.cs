@@ -26,6 +26,71 @@ public class StatsServiceTests
     private static Segment Session(int id, DateTime? startedAt, DateTime? endedAt) =>
         new() { Id = id, Name = $"Session {id}", Color = "#000000", StartedAt = startedAt, EndedAt = endedAt };
 
+    private static StatsService CreateServiceWithViewers(int? viewerCount, params MinuteOffsetCount[] counts)
+    {
+        var setting = new EventSetting
+        {
+            GraphStartAt = Utc(10, 0),
+            GraphEndAt = Utc(10, 4),
+            ViewerCount = viewerCount
+        };
+        return new StatsService(
+            new FakeClickRepository(counts),
+            new FakeEventSettingRepository(setting),
+            new FakeSegmentRepository(),
+            new FakeTimeProvider(Utc(12, 0)));
+    }
+
+    [Fact]
+    public async Task Clicks_per_viewer_is_the_total_for_the_range_divided_by_the_viewers()
+    {
+        var service = CreateServiceWithViewers(4, new MinuteOffsetCount(0, 5), new MinuteOffsetCount(2, 5));
+
+        var stats = await service.GetAsync(CancellationToken.None);
+
+        Assert.Equal(2.5, stats.ClicksPerViewer);
+        Assert.Equal(10, stats.Minutes[^1].Cumulative);
+    }
+
+    [Fact]
+    public async Task Changing_the_viewers_works_out_the_clicks_per_viewer_again()
+    {
+        var setting = new EventSetting { GraphStartAt = Utc(10, 0), GraphEndAt = Utc(10, 4), ViewerCount = 4 };
+        var settings = new FakeEventSettingRepository(setting);
+        var service = new StatsService(
+            new FakeClickRepository(new MinuteOffsetCount(0, 10)),
+            settings,
+            new FakeSegmentRepository(),
+            new FakeTimeProvider(Utc(12, 0)));
+
+        var before = await service.GetAsync(CancellationToken.None);
+        await settings.SaveViewerCountAsync(10, CancellationToken.None);
+        var after = await service.GetAsync(CancellationToken.None);
+
+        Assert.Equal(2.5, before.ClicksPerViewer);
+        Assert.Equal(1, after.ClicksPerViewer);
+    }
+
+    [Fact]
+    public async Task Clicks_per_viewer_is_null_when_the_viewers_are_not_set()
+    {
+        var service = CreateServiceWithViewers(null, new MinuteOffsetCount(0, 5));
+
+        var stats = await service.GetAsync(CancellationToken.None);
+
+        Assert.Null(stats.ClicksPerViewer);
+    }
+
+    [Fact]
+    public async Task Clicks_per_viewer_is_null_instead_of_dividing_by_zero()
+    {
+        var service = CreateServiceWithViewers(0, new MinuteOffsetCount(0, 5));
+
+        var stats = await service.GetAsync(CancellationToken.None);
+
+        Assert.Null(stats.ClicksPerViewer);
+    }
+
     [Fact]
     public async Task Each_minute_belongs_to_the_session_that_covers_it()
     {

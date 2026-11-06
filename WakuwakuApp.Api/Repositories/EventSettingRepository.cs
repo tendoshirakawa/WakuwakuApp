@@ -28,4 +28,13 @@ public class EventSettingRepository(AppDbContext dbContext) : IEventSettingRepos
                     .SetProperty(s => s.GraphEndAt, endAt),
                 cancellationToken);
     }
+
+    public Task SaveViewerCountAsync(int viewerCount, CancellationToken cancellationToken)
+    {
+        return dbContext.EventSettings
+            .Where(s => s.Id == EventSetting.SingleRowId)
+            .ExecuteUpdateAsync(
+                setters => setters.SetProperty(s => s.ViewerCount, viewerCount),
+                cancellationToken);
+    }
 }

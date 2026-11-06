@@ -33,6 +33,12 @@ public class FakeEventSettingRepository(EventSetting setting) : IEventSettingRep
         setting.GraphEndAt = endAt;
         return Task.CompletedTask;
     }
+
+    public Task SaveViewerCountAsync(int viewerCount, CancellationToken cancellationToken)
+    {
+        setting.ViewerCount = viewerCount;
+        return Task.CompletedTask;
+    }
 }
 
 public class FakeSegmentRepository(params Segment[] segments) : ISegmentRepository
