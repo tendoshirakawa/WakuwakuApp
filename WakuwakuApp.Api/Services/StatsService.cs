@@ -4,7 +4,7 @@ using WakuwakuApp.Api.Repositories;
 namespace WakuwakuApp.Api.Services;
 
 /// <summary>
-/// Works out the graph range and fills in the minutes that have no clicks.
+/// Works out the graph range, fills in the minutes that have no clicks, and adds up the cumulative total.
 /// </summary>
 public class StatsService(
     IClickRepository clickRepository,
@@ -25,11 +25,17 @@ public class StatsService(
         // 学習メモ: DB はクリックがあった分の行しか返さない。そのままだと0回の分の棒が抜けて、横軸の時間がずれる。
         // そこで範囲の全部の分を順に作り、辞書になければ 0 にしている。
         var minuteCount = (int)(to - from).TotalMinutes;
-        var minutes = Enumerable.Range(0, minuteCount)
-            .Select(offset => new MinuteClicks(
-                from.AddMinutes(offset),
-                countByOffset.GetValueOrDefault(offset)))
-            .ToList();
+        var minutes = new List<MinuteClicks>(minuteCount);
+
+        // 学習メモ: 累積は「ここまでの合計」なので、各分の件数を順に足していく。範囲の開始を0として数える。
+        // 推移と同じ count から計算するので、2つのグラフが矛盾しない。
+        var cumulative = 0;
+        for (var offset = 0; offset < minuteCount; offset++)
+        {
+            var count = countByOffset.GetValueOrDefault(offset);
+            cumulative += count;
+            minutes.Add(new MinuteClicks(from.AddMinutes(offset), count, cumulative));
+        }
 
         return new ClickStats(from, to, minutes);
     }

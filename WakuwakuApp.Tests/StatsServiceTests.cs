@@ -34,6 +34,18 @@ public class StatsServiceTests
     }
 
     [Fact]
+    public async Task Cumulative_is_the_running_total_of_the_counts()
+    {
+        // The SQL has no ORDER BY, so the counts are passed out of order here.
+        var clicks = new FakeClickRepository(new MinuteOffsetCount(2, 7), new MinuteOffsetCount(0, 5));
+        var service = CreateService(clicks, Utc(10, 0), Utc(10, 4));
+
+        var stats = await service.GetAsync(CancellationToken.None);
+
+        Assert.Equal([5, 5, 12, 12], stats.Minutes.Select(m => m.Cumulative));
+    }
+
+    [Fact]
     public async Task A_set_range_is_widened_to_whole_minutes()
     {
         var clicks = new FakeClickRepository();

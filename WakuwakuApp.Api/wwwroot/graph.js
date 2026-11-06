@@ -1,18 +1,26 @@
-// Draws the graph of clicks per minute, and saves the graph range entered at the bottom of the page.
+// Draws the per-minute and cumulative views of the graph, and saves the graph range entered at the bottom of the page.
 
 const BAR_COLOR = "#ff8cc8";
 
 const chartTitle = document.getElementById("chart-title");
+const chartCanvas = document.getElementById("click-chart");
 const errorMessage = document.getElementById("error-message");
 const rangeForm = document.getElementById("range-form");
 const rangeStart = document.getElementById("range-start");
 const rangeEnd = document.getElementById("range-end");
 const rangeSubmit = document.getElementById("range-submit");
 const rangeMessage = document.getElementById("range-message");
+const viewToggle = document.getElementById("view-toggle");
+const viewToggleLabel = document.getElementById("view-toggle-label");
+const viewToggleLabelEn = document.getElementById("view-toggle-label-en");
+
+// The latest data from the API. Switching the view redraws this without calling the API again.
+let latestStats = null;
+let isCumulativeView = false;
 
 // 学習メモ: Chart は graph.html で読み込んだ Chart.js が用意する。最初は空のグラフを作り、データはあとから入れる。
 // CDN から読み込めないと Chart がなく、ここで止まると設定欄まで動かなくなる。そのため typeof で先に確かめている。
-const chart = typeof Chart === "undefined" ? null : new Chart(document.getElementById("click-chart"), {
+const chart = typeof Chart === "undefined" ? null : new Chart(chartCanvas, {
   type: "bar",
   data: {
     labels: [],
@@ -62,31 +70,55 @@ async function getJson(url) {
   return response.json();
 }
 
-// Reads the stats from the API and redraws the graph.
+// Reads the stats from the API and redraws the graph. Returns whether the graph was updated.
 async function loadStats() {
   if (!chart) {
     showError("グラフの部品を読み込めませんでした。ネットワークを確認してください");
-    return;
+    return false;
   }
 
   try {
-    const stats = await getJson("/api/stats");
-    const from = new Date(stats.from);
-    const to = new Date(stats.to);
-    // The date of the end is shown only when the range crosses midnight.
-    const end = formatDate(from) === formatDate(to)
-      ? formatTime(to)
-      : `${formatDate(to)} ${formatTime(to)}`;
-
-    chartTitle.textContent =
-      `${formatDate(from)} ${formatTime(from)} 〜 ${end} のクリック数(60秒間隔) Clicks (60s interval)`;
-    chart.data.labels = stats.minutes.map((minute) => formatTime(new Date(minute.minute)));
-    chart.data.datasets[0].data = stats.minutes.map((minute) => minute.count);
-    chart.update();
+    latestStats = await getJson("/api/stats");
+    drawChart();
     errorMessage.hidden = true;
+    return true;
   } catch {
     showError("グラフを読み込めませんでした");
+    return false;
   }
+}
+
+// Draws the latest data as either the per-minute view or the cumulative view.
+function drawChart() {
+  if (!latestStats) {
+    return;
+  }
+
+  const from = new Date(latestStats.from);
+  const to = new Date(latestStats.to);
+  // The date of the end is shown only when the range crosses midnight.
+  const end = formatDate(from) === formatDate(to)
+    ? formatTime(to)
+    : `${formatDate(to)} ${formatTime(to)}`;
+  const description = isCumulativeView
+    ? "の積算クリック数 Cumulative clicks"
+    : "のクリック数(60秒間隔) Clicks (60s interval)";
+
+  chartTitle.textContent = `${formatDate(from)} ${formatTime(from)} 〜 ${end} ${description}`;
+  chart.options.scales.y.title.text = isCumulativeView ? "積算クリック数 (Cumulative clicks)" : "クリック数 (Clicks)";
+  chartCanvas.setAttribute("aria-label", isCumulativeView ? "積算クリック数の棒グラフ" : "1分ごとのクリック数の棒グラフ");
+  chart.data.labels = latestStats.minutes.map((minute) => formatTime(new Date(minute.minute)));
+  chart.data.datasets[0].data = latestStats.minutes.map(
+    (minute) => (isCumulativeView ? minute.cumulative : minute.count));
+  chart.update();
+}
+
+// Switches between the two views. The button shows the view it will switch to.
+function toggleView() {
+  isCumulativeView = !isCumulativeView;
+  viewToggleLabel.textContent = isCumulativeView ? "推移表示" : "積算表示";
+  viewToggleLabelEn.textContent = isCumulativeView ? "Per-minute View" : "Cumulative View";
+  drawChart();
 }
 
 // Puts the saved range into the form.
@@ -127,8 +159,9 @@ async function saveRange(event) {
       throw new Error(`HTTP ${response.status}`);
     }
 
-    rangeMessage.textContent = "反映しました";
-    await loadStats();
+    // The range is saved at this point, so a failed redraw is reported separately.
+    const isUpdated = await loadStats();
+    rangeMessage.textContent = isUpdated ? "反映しました" : "保存しましたが、グラフを更新できませんでした";
   } catch {
     rangeMessage.textContent = "保存できませんでした";
   } finally {
@@ -137,6 +170,7 @@ async function saveRange(event) {
 }
 
 rangeForm.addEventListener("submit", saveRange);
+viewToggle.addEventListener("click", toggleView);
 
 loadSettings();
 loadStats();

@@ -59,6 +59,27 @@
       height: min(62vh, 520px);
     }
 
+    .view-toggle {
+      display: block;
+      min-width: 120px;
+      margin: 12px auto 0;
+      padding: 6px 16px;
+      border: 0;
+      border-radius: 6px;
+      background: #2fa8a0;
+      color: #fff;
+      font: inherit;
+      font-size: 13px;
+      font-weight: 700;
+      cursor: pointer;
+    }
+
+    .view-toggle-en {
+      display: block;
+      font-size: 9px;
+      font-weight: 400;
+    }
+
     .error-message {
       margin: 8px 0 0;
       color: #b42318;
@@ -150,6 +171,11 @@
         <canvas id="click-chart" role="img" aria-label="1分ごとのクリック数の棒グラフ"></canvas>
       </div>
     </main>
+
+    <button id="view-toggle" class="view-toggle" type="button">
+      <span id="view-toggle-label">積算表示</span>
+      <span id="view-toggle-label-en" class="view-toggle-en">Cumulative View</span>
+    </button>
 
     <p id="error-message" class="error-message" role="alert" hidden></p>
     <a class="page-link" href="index.html">ボタン画面へ</a>
