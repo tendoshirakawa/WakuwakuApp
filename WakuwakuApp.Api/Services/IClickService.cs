@@ -10,5 +10,5 @@ namespace WakuwakuApp.Api.Services;
 public interface IClickService
 {
     // 学習メモ: 決めているのはメソッド名、受け取るもの、返すものの3つだけ。{ } の処理本体がなく ; で終わる。
-    Task RecordAsync(int sessionId, Guid clientId, CancellationToken cancellationToken);
+    Task RecordAsync(Guid clientId, CancellationToken cancellationToken);
 }

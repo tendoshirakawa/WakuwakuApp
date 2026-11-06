@@ -1,7 +1,5 @@
 // Sends a click to the API when the button is pressed, then shows a new word.
 
-// W-03 will replace this fixed value with the session the user selects.
-const SESSION_ID = 1;
 const CLIENT_ID_KEY = "wakuwaku-client-id";
 
 // Words for excitement from languages of countries that took part in Expo 2025.
@@ -53,8 +51,8 @@ function showWord() {
 async function sendClick() {
   try {
     // 学習メモ: この fetch を実行した瞬間に、ブラウザからサーバーへ HTTP リクエストを送る。
-    // await はサーバーの応答が返るまで次の行に進まずに待つ。F12 の Network タブで clicks と 204 を確認できる。
-    const response = await fetch(`/api/sessions/${SESSION_ID}/clicks`, {
+    // await はサーバーの応答が返るまで次の行に進まずに待つ。止まるのは sendClick の中だけで、画面は固まらない。F12 の Network タブで clicks と 204 を確認できる。
+    const response = await fetch("/api/clicks", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ clientId })
