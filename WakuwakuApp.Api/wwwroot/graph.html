@@ -73,6 +73,23 @@
       font-size: 10px;
     }
 
+    .pop-count {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      margin-right: 16px;
+      color: var(--pink);
+      font-size: 22px;
+      font-weight: 700;
+    }
+
+    .pop-balloon {
+      width: 26px;
+      height: 30px;
+      border-radius: 50% 50% 50% 50% / 45% 45% 55% 55%;
+      background: radial-gradient(circle at 32% 22%, #ffc2e2, #ff8cc8 58%, #e463a6);
+    }
+
     .viewers input {
       width: 96px;
       padding: 6px 8px;
@@ -228,6 +245,11 @@
     <p class="title-en">Excitement Graph</p>
 
     <div class="viewers">
+      <span class="pop-count" aria-label="みんなで割った風船の数">
+        <span class="pop-balloon" aria-hidden="true"></span>
+        <span aria-hidden="true">×</span>
+        <span id="pop-count">0</span>
+      </span>
       <label for="viewer-count">視聴者数 <span class="viewers-en">Viewers</span></label>
       <input id="viewer-count" type="number" min="1" max="1000000" step="1" inputmode="numeric">
       <span>人 <span class="viewers-en">people</span></span>
@@ -299,6 +321,7 @@
   <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.7/dist/chart.umd.min.js"></script>
   <!-- 学習メモ: SignalR のブラウザ用の部品は、サーバーの .NET と同じ 10 系を使う。 -->
   <script src="https://cdn.jsdelivr.net/npm/@microsoft/signalr@10.0.0/dist/browser/signalr.min.js"></script>
+  <script src="realtime.js"></script>
   <script src="graph.js"></script>
 </body>
 </html>

@@ -10,6 +10,7 @@ namespace WakuwakuApp.Api.Realtime;
 public class ClickChangeBroadcaster(
     IClickChangeTracker changeTracker,
     IGraphNotifier notifier,
+    IServiceScopeFactory scopeFactory,
     ILogger<ClickChangeBroadcaster> logger) : BackgroundService
 {
     private static readonly TimeSpan Interval = TimeSpan.FromSeconds(1);
@@ -25,7 +26,7 @@ public class ClickChangeBroadcaster(
                 await BroadcastIfChangedAsync(stoppingToken);
             }
         }
-        catch (OperationCanceledException)
+        catch (OperationCanceledException) when (stoppingToken.IsCancellationRequested)
         {
             // The app is stopping, so there is nothing more to do.
         }
@@ -43,12 +44,18 @@ public class ClickChangeBroadcaster(
 
         try
         {
-            await notifier.NotifyClicksChangedAsync(cancellationToken);
+            // 学習メモ: このクラスは Singleton だが、BalloonService が使う DbContext は Scoped。
+            // リクエストの外なので、1回分のスコープを自分で作り、終わったら using で破棄する。
+            await using var scope = scopeFactory.CreateAsyncScope();
+            var balloonService = scope.ServiceProvider.GetRequiredService<IBalloonService>();
+            var balloon = await balloonService.GetStateAsync(cancellationToken);
+
+            await notifier.NotifyClicksChangedAsync(balloon, cancellationToken);
         }
-        catch (Exception exception) when (exception is not OperationCanceledException)
+        catch (Exception exception) when (!cancellationToken.IsCancellationRequested)
         {
             // 学習メモ: BackgroundService で処理されない例外が起きると、既定ではアプリ全体が止まる。ここで受け止めて止まらないようにしている。
-            // SignalR は接続ごとの失敗を内部で処理するので、ここに来ることは少ない。
+            // DB が一時的に使えないときなどに、ここへ来る。
             // The flag is set again so that the next tick tries again.
             logger.LogWarning(exception, "Could not send the clicks changed message.");
             changeTracker.MarkChanged();

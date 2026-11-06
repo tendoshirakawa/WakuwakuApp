@@ -12,6 +12,9 @@ public class FakeClickRepository(params MinuteOffsetCount[] counts) : IClickRepo
     public DateTime? RequestedTo { get; private set; }
     public Click? SavedClick { get; private set; }
     public Exception? SaveError { get; init; }
+    public long TotalClicks { get; init; }
+
+    public Task<long> CountAsync(CancellationToken cancellationToken) => Task.FromResult(TotalClicks);
 
     public Task AddAsync(Click click, CancellationToken cancellationToken)
     {
@@ -84,9 +87,10 @@ public class FakeGraphNotifier : IGraphNotifier
 {
     public int ClicksChangedCount { get; private set; }
     public int SettingsChangedCount { get; private set; }
+    public BalloonState? LastBalloon { get; private set; }
     public Exception? SendError { get; set; }
 
-    public Task NotifyClicksChangedAsync(CancellationToken cancellationToken)
+    public Task NotifyClicksChangedAsync(BalloonState balloon, CancellationToken cancellationToken)
     {
         if (SendError is not null)
         {
@@ -94,6 +98,7 @@ public class FakeGraphNotifier : IGraphNotifier
         }
 
         ClicksChangedCount++;
+        LastBalloon = balloon;
         return Task.CompletedTask;
     }
 

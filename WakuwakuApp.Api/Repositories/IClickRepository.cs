@@ -15,6 +15,11 @@ public interface IClickRepository
     Task AddAsync(Click click, CancellationToken cancellationToken);
 
     /// <summary>
+    /// Returns the number of clicks saved so far.
+    /// </summary>
+    Task<long> CountAsync(CancellationToken cancellationToken);
+
+    /// <summary>
     /// Returns the number of clicks in each minute from "from" up to, but not including, "to".
     /// Minutes with no clicks are not returned. "from" must be on a whole minute.
     /// </summary>

@@ -1,6 +1,8 @@
+using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging.Abstractions;
 using WakuwakuApp.Api.Models;
 using WakuwakuApp.Api.Realtime;
+using WakuwakuApp.Api.Repositories;
 using WakuwakuApp.Api.Services;
 
 namespace WakuwakuApp.Tests;
@@ -9,8 +11,35 @@ public class RealtimeTests
 {
     private static readonly DateTime Now = new(2026, 11, 6, 12, 0, 0, DateTimeKind.Utc);
 
-    private static ClickChangeBroadcaster CreateBroadcaster(IClickChangeTracker tracker, IGraphNotifier notifier) =>
-        new(tracker, notifier, NullLogger<ClickChangeBroadcaster>.Instance);
+    private static ClickChangeBroadcaster CreateBroadcaster(
+        IClickChangeTracker tracker,
+        IGraphNotifier notifier,
+        long totalClicks = 0)
+    {
+        var services = new ServiceCollection();
+        services.AddSingleton<IClickRepository>(new FakeClickRepository { TotalClicks = totalClicks });
+        services.AddOptions<BalloonOptions>();
+        services.AddScoped<IBalloonService, BalloonService>();
+
+        return new ClickChangeBroadcaster(
+            tracker,
+            notifier,
+            services.BuildServiceProvider().GetRequiredService<IServiceScopeFactory>(),
+            NullLogger<ClickChangeBroadcaster>.Instance);
+    }
+
+    [Fact]
+    public async Task The_message_carries_the_balloon()
+    {
+        var tracker = new ClickChangeTracker();
+        var notifier = new FakeGraphNotifier();
+        var broadcaster = CreateBroadcaster(tracker, notifier, totalClicks: 250);
+        tracker.MarkChanged();
+
+        await broadcaster.BroadcastIfChangedAsync(CancellationToken.None);
+
+        Assert.Equal(new BalloonState(250, 100, 2, 50), notifier.LastBalloon);
+    }
 
     [Fact]
     public void Changes_can_be_taken_only_once()

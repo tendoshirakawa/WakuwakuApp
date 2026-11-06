@@ -68,6 +68,16 @@ public class RepositoryTests : IAsyncLifetime
     }
 
     [Fact]
+    public async Task Count_returns_the_number_of_saved_clicks()
+    {
+        await AddClicksAsync(From, From.AddMinutes(1), To);
+
+        var total = await new ClickRepository(dbContext).CountAsync(CancellationToken.None);
+
+        Assert.Equal(3, total);
+    }
+
+    [Fact]
     public async Task Saving_the_viewers_keeps_the_graph_range()
     {
         var repository = new EventSettingRepository(dbContext);

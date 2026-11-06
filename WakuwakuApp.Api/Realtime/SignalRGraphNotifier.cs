@@ -1,19 +1,20 @@
 using Microsoft.AspNetCore.SignalR;
+using WakuwakuApp.Api.Models;
 using WakuwakuApp.Api.Services;
 
 namespace WakuwakuApp.Api.Realtime;
 
 /// <summary>
 /// Sends the change messages to every connected browser through SignalR.
-/// The messages carry no data. Each page reads the new data from the API.
 /// </summary>
 // 学習メモ: IHubContext は Hub の外(Service など)から送るための入口。Clients.All は接続中の全員を指す。
-// 通知に中身を入れないのは、画面ごとに必要なデータの取得は既存の API に任せ、経路を1つにするため。
+// ClicksChanged には風船の状態を入れる。ボタン画面は人数が多いので、各画面が DB に聞きに行かなくて済むようにしている(ADR-0007)。
+// グラフのデータは大きいので通知に入れず、画面が API を読み直す(ADR-0006)。
 public class SignalRGraphNotifier(IHubContext<WakuwakuHub> hubContext) : IGraphNotifier
 {
-    public Task NotifyClicksChangedAsync(CancellationToken cancellationToken)
+    public Task NotifyClicksChangedAsync(BalloonState balloon, CancellationToken cancellationToken)
     {
-        return hubContext.Clients.All.SendAsync("ClicksChanged", cancellationToken);
+        return hubContext.Clients.All.SendAsync("ClicksChanged", balloon, cancellationToken);
     }
 
     public Task NotifySettingsChangedAsync(CancellationToken cancellationToken)

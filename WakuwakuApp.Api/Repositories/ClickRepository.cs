@@ -19,6 +19,11 @@ public class ClickRepository(AppDbContext dbContext) : IClickRepository
         await dbContext.SaveChangesAsync(cancellationToken); // DBに書き込む
     }
 
+    public Task<long> CountAsync(CancellationToken cancellationToken)
+    {
+        return dbContext.Clicks.LongCountAsync(cancellationToken);
+    }
+
     public async Task<IReadOnlyList<MinuteOffsetCount>> GetCountsPerMinuteAsync(
         DateTime from,
         DateTime to,

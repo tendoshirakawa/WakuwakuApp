@@ -3,8 +3,6 @@
 // The color of a minute that belongs to no session.
 const NO_SEGMENT_COLOR = "#ff8cc8";
 
-const RECONNECT_DELAY_MS = 5000;
-
 const chartTitle = document.getElementById("chart-title");
 const chartCanvas = document.getElementById("click-chart");
 const errorMessage = document.getElementById("error-message");
@@ -19,6 +17,7 @@ const segmentRows = document.getElementById("segment-rows");
 const segmentRowTemplate = document.getElementById("segment-row-template");
 const segmentSubmit = document.getElementById("segment-submit");
 const segmentMessage = document.getElementById("segment-message");
+const popCount = document.getElementById("pop-count");
 const viewerCount = document.getElementById("viewer-count");
 const perViewer = document.getElementById("per-viewer");
 const viewToggle = document.getElementById("view-toggle");
@@ -32,6 +31,9 @@ let isCumulativeView = false;
 
 // The last saved viewer count, used to put the input back after a failed save.
 let savedViewerCount = "";
+
+// The newest total of clicks seen, used to ignore a late balloon response.
+let latestTotalClicks = null;
 
 // Whether a form has changes that have not been saved. Updates from other pages leave these forms alone.
 let hasUnsavedViewerCount = false;
@@ -292,56 +294,35 @@ const loadSegmentForm = runOneAtATime(async () => {
   }
 });
 
+// Shows how many balloons everyone has popped.
+function drawPopCount(balloon) {
+  latestTotalClicks = balloon.totalClicks;
+  popCount.textContent = balloon.popCount.toLocaleString("ja-JP");
+  clearError("balloon");
+}
+
+const loadBalloon = runOneAtATime(async () => {
+  try {
+    const balloon = await getJson("/api/balloon");
+
+    // The total only goes up, so a smaller total is a late response. A message has already shown newer data.
+    if (latestTotalClicks === null || balloon.totalClicks >= latestTotalClicks) {
+      drawPopCount(balloon);
+    }
+    clearError("balloon");
+  } catch {
+    setError("balloon", "風船の数を読み込めませんでした");
+  }
+});
+
 // Brings the whole page up to date.
 function refreshAll() {
   loadSettings();
   loadSegmentForm();
+  loadBalloon();
   loadGraph();
 }
 
-// Opens the connection that tells this page when the data changes.
-// 学習メモ: connection.on で「この名前の通知が来たら、この関数を動かす」と登録する。名前は SignalRGraphNotifier と同じにする。
-// withAutomaticReconnect の既定は4回試すと諦め、最初の接続の失敗は再試行しない。
-// 面接のデモでは回線が切れることもあるので、再接続は諦めないようにし、最初の接続は自分で再試行している。
-// 切れている間の変化は届かないので、つながったあとで全部読み直す。
-function startRealtime() {
-  if (typeof signalR === "undefined") {
-    setError("realtime", "リアルタイム更新の部品を読み込めませんでした。再読み込みしてください");
-    return;
-  }
-
-  const connection = new signalR.HubConnectionBuilder()
-    .withUrl("/hubs/wakuwaku")
-    .withAutomaticReconnect({
-      nextRetryDelayInMilliseconds: (context) => (context.previousRetryCount === 0 ? 0 : RECONNECT_DELAY_MS)
-    })
-    .build();
-
-  async function connect() {
-    try {
-      await connection.start();
-      clearError("realtime");
-      refreshAll();
-    } catch {
-      setError("realtime", "サーバーに接続できません。再接続しています");
-      setTimeout(connect, RECONNECT_DELAY_MS);
-    }
-  }
-
-  connection.on("ClicksChanged", loadGraph);
-  connection.on("SettingsChanged", refreshAll);
-  connection.onreconnecting(() => setError("realtime", "接続が切れました。再接続しています"));
-  connection.onreconnected(() => {
-    clearError("realtime");
-    refreshAll();
-  });
-  connection.onclose(() => {
-    setError("realtime", "接続が切れました。再接続しています");
-    setTimeout(connect, RECONNECT_DELAY_MS);
-  });
-
-  connect();
-}
 
 // Sends a form to the API, then redraws the graph and shows the result next to the Apply button.
 async function applySettings(url, body, submitButton, message, invalidText, onSaved) {
@@ -479,4 +460,17 @@ viewToggle.addEventListener("click", toggleView);
 viewerCount.addEventListener("change", saveViewerCount);
 
 refreshAll();
-startRealtime();
+startRealtime({
+  handlers: {
+    ClicksChanged: (balloon) => {
+      drawPopCount(balloon);
+      loadGraph();
+    },
+    SettingsChanged: refreshAll
+  },
+  onConnected: () => {
+    clearError("realtime");
+    refreshAll();
+  },
+  onProblem: (message) => setError("realtime", message)
+});

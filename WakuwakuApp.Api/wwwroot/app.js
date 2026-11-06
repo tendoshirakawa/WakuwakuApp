@@ -1,6 +1,12 @@
-// Sends a click to the API when the button is pressed, then shows a new word.
+// Sends a click to the API when the button is pressed, shows a new word, and draws the shared balloon.
 
 const CLIENT_ID_KEY = "wakuwaku-client-id";
+
+// The balloon grows from its normal size up to this size just before it pops.
+const MAX_BALLOON_SCALE = 1.8;
+
+// The same length as the balloon-pop animation in index.html.
+const POP_DURATION_MS = 450;
 
 // Words for excitement from languages of countries that took part in Expo 2025.
 const WAKUWAKU_WORDS = [
@@ -24,8 +30,18 @@ const WAKUWAKU_WORDS = [
 const button = document.getElementById("click-button");
 const wordElement = document.getElementById("wakuwaku-word");
 const errorMessage = document.getElementById("error-message");
+const realtimeMessage = document.getElementById("realtime-message");
+const balloon = document.getElementById("balloon");
 
 const clientId = getClientId();
+
+// The number of pops already shown. Null until the first state arrives, and while disconnected.
+let shownPopCount = null;
+
+// The newest total seen. It is used to ignore a late response to an older request.
+let latestTotalClicks = null;
+
+let popTimer = null;
 
 // Returns a random ID for this browser. It is saved so that it stays the same after a reload.
 function getClientId() {
@@ -45,6 +61,60 @@ function showWord() {
   // Force a reflow so the animation restarts on every click.
   void wordElement.offsetWidth;
   wordElement.classList.add("is-showing");
+}
+
+// Draws the balloon. It pops if the number of pops has gone up since the last state.
+// 学習メモ: 全員の画面が同じ通知を受けるので、通信の遅れの差を除いて同時に破裂する。破裂の判定は各画面で PopCount を比べるだけで済む。
+// 開いた直後や再接続のあとは、前の値と比べられない、または途中の変化を見ていないので、破裂させない。
+function drawBalloon(state, canPop) {
+  // 学習メモ: 通知は順番どおりに届くが、GET の応答は通知より遅れて届くことがある。
+  // 合計は増えるだけなので、合計が小さい GET の応答は古いデータと分かる。採用すると同じ破裂が2回出てしまう。
+  if (!canPop && latestTotalClicks !== null && state.totalClicks < latestTotalClicks) {
+    return;
+  }
+  latestTotalClicks = state.totalClicks;
+
+  const hasPopped = canPop && shownPopCount !== null && state.popCount > shownPopCount;
+  shownPopCount = state.popCount;
+
+  // The pop comes first. It turns the transition off, so the size change below does not compete with it.
+  if (hasPopped) {
+    balloon.classList.remove("is-popping");
+    // Force a reflow so the animation restarts, the same as in showWord.
+    void balloon.offsetWidth;
+    balloon.classList.add("is-popping");
+
+    // 学習メモ: animationend ではなくタイマーでクラスを外す。裏のタブではアニメーションが進まず animationend が来ないので、
+    // クラスが残ると、タブに戻ったときに遅れて破裂してしまう。外すとふくらむ動き(transition)も元に戻る。
+    clearTimeout(popTimer);
+    popTimer = setTimeout(() => balloon.classList.remove("is-popping"), POP_DURATION_MS);
+  }
+
+  // 学習メモ: CSS の変数に大きさを入れると、CSS の transform と transition が動きを担当する。
+  const fullness = state.progress / state.clicksPerBurst;
+  balloon.style.setProperty("--balloon-scale", 1 + fullness * (MAX_BALLOON_SCALE - 1));
+}
+
+async function loadBalloon() {
+  const response = await fetch("/api/balloon");
+  if (!response.ok) {
+    throw new Error(`HTTP ${response.status}`);
+  }
+  drawBalloon(await response.json(), false);
+}
+
+// A failed load is shown like a lost connection.
+async function refreshBalloon() {
+  try {
+    await loadBalloon();
+  } catch {
+    showRealtimeProblem("風船の状態を読み込めませんでした");
+  }
+}
+
+function showRealtimeProblem(message) {
+  realtimeMessage.textContent = message;
+  realtimeMessage.hidden = false;
 }
 
 // Sends one click. The word is shown only after the server has saved the click.
@@ -72,3 +142,22 @@ async function sendClick() {
 
 // 学習メモ: ボタンが押されると、この設定によって sendClick が呼ばれる。
 button.addEventListener("click", sendClick);
+
+refreshBalloon();
+startRealtime({
+  handlers: {
+    ClicksChanged: (state) => {
+      realtimeMessage.hidden = true;
+      drawBalloon(state, true);
+    }
+  },
+  onConnected: () => {
+    realtimeMessage.hidden = true;
+    refreshBalloon();
+  },
+  onProblem: (message) => {
+    // Changes made while disconnected are not seen, so they must not look like a new pop afterwards.
+    shownPopCount = null;
+    showRealtimeProblem(message);
+  }
+});

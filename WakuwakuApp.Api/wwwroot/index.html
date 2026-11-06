@@ -61,16 +61,28 @@
       flex-direction: column;
       align-items: center;
       justify-content: center;
-      padding-top: 40px;
+      padding-top: 104px;
     }
 
     .balloon {
+      --balloon-scale: 1;
       position: relative;
       width: 100px;
       height: 110px;
       margin-bottom: 18px;
       border-radius: 50% 50% 50% 50% / 45% 45% 55% 55%;
       background: radial-gradient(circle at 32% 22%, #ffc2e2, #ff8cc8 58%, #e463a6);
+      /* Growing from the bottom keeps the balloon off the button. */
+      transform: scale(var(--balloon-scale));
+      transform-origin: bottom center;
+      transition: transform 300ms ease-out;
+    }
+
+    /* The transition is off here, because a transition and an animation on the same property compete. */
+    .balloon.is-popping {
+      pointer-events: none;
+      transition: none;
+      animation: balloon-pop 450ms ease-out;
     }
 
     .balloon::after {
@@ -150,6 +162,28 @@
       font-size: 13px;
     }
 
+    @keyframes balloon-pop {
+      from {
+        opacity: 1;
+        transform: scale(1.8);
+      }
+
+      45% {
+        opacity: 0;
+        transform: scale(2.4);
+      }
+
+      46% {
+        opacity: 0;
+        transform: scale(.4);
+      }
+
+      /* With no transform here, the animation ends at the size set by app.js. */
+      to {
+        opacity: 1;
+      }
+    }
+
     @keyframes word-fade {
       from {
         opacity: 0;
@@ -174,6 +208,25 @@
       .wakuwaku-word.is-showing {
         animation: none;
       }
+
+      .balloon {
+        transition: none;
+      }
+
+      /* A short fade shows the pop without the fast change of size. */
+      .balloon.is-popping {
+        animation: balloon-fade 450ms ease-out;
+      }
+    }
+
+    @keyframes balloon-fade {
+      from {
+        opacity: .2;
+      }
+
+      to {
+        opacity: 1;
+      }
     }
   </style>
 </head>
@@ -184,17 +237,20 @@
   <p class="lead-en">Let's inflate the balloon with everyone's excitement!</p>
 
   <main class="stage">
-    <div class="balloon" aria-hidden="true"></div>
+    <div id="balloon" class="balloon" aria-hidden="true"></div>
     <button id="click-button" class="wakuwaku-button" type="button">
       <span class="button-label">わくわく<br>ボタン</span>
       <span class="button-label-en">Excitement<br>Button</span>
     </button>
     <p id="wakuwaku-word" class="wakuwaku-word" dir="auto" aria-live="polite"></p>
     <p id="error-message" class="error-message" role="alert" hidden>保存できませんでした</p>
+    <p id="realtime-message" class="error-message" role="status" hidden></p>
   </main>
 
   <a class="page-link" href="graph.html">グラフを見る</a>
 
+  <script src="https://cdn.jsdelivr.net/npm/@microsoft/signalr@10.0.0/dist/browser/signalr.min.js"></script>
+  <script src="realtime.js"></script>
   <script src="app.js"></script>
 </body>
 </html>
