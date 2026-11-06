@@ -9,6 +9,7 @@ namespace WakuwakuApp.Api.Services;
 public class StatsService(
     IClickRepository clickRepository,
     IEventSettingRepository settingRepository,
+    ISegmentRepository segmentRepository,
     TimeProvider timeProvider) : IStatsService
 {
     // The range to show when nobody has set one yet.
@@ -21,6 +22,7 @@ public class StatsService(
 
         var counts = await clickRepository.GetCountsPerMinuteAsync(from, to, cancellationToken);
         var countByOffset = counts.ToDictionary(c => c.MinuteOffset, c => c.Count);
+        var segments = await segmentRepository.GetAllAsync(cancellationToken);
 
         // 学習メモ: DB はクリックがあった分の行しか返さない。そのままだと0回の分の棒が抜けて、横軸の時間がずれる。
         // そこで範囲の全部の分を順に作り、辞書になければ 0 にしている。
@@ -34,10 +36,18 @@ public class StatsService(
         {
             var count = countByOffset.GetValueOrDefault(offset);
             cumulative += count;
-            minutes.Add(new MinuteClicks(from.AddMinutes(offset), count, cumulative));
+            var minute = from.AddMinutes(offset);
+            minutes.Add(new MinuteClicks(minute, count, cumulative, FindSegmentId(segments, minute)));
         }
 
         return new ClickStats(from, to, minutes);
+    }
+
+    // 学習メモ: 開始は含み、終了は含まない。11:00 に終わるセッションと 11:00 に始まるセッションが並んでも、1分が2つに入らない。
+    // 時刻が null のセッションは、比較の結果が false になるので選ばれない。
+    private static int? FindSegmentId(IReadOnlyList<Segment> segments, DateTime minute)
+    {
+        return segments.FirstOrDefault(s => s.StartedAt <= minute && minute < s.EndedAt)?.Id;
     }
 
     private (DateTime From, DateTime To) GetRange(EventSetting setting)

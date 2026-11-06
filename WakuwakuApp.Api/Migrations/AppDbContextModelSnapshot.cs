@@ -67,6 +67,55 @@ namespace WakuwakuApp.Api.Migrations
                             Id = 1
                         });
                 });
+
+            modelBuilder.Entity("WakuwakuApp.Api.Models.Segment", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int");
+
+                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("Id"));
+
+                    b.Property<string>("Color")
+                        .IsRequired()
+                        .HasMaxLength(7)
+                        .HasColumnType("nvarchar(7)");
+
+                    b.Property<DateTime?>("EndedAt")
+                        .HasColumnType("datetime2");
+
+                    b.Property<string>("Name")
+                        .IsRequired()
+                        .HasMaxLength(100)
+                        .HasColumnType("nvarchar(100)");
+
+                    b.Property<DateTime?>("StartedAt")
+                        .HasColumnType("datetime2");
+
+                    b.HasKey("Id");
+
+                    b.ToTable("Segments");
+
+                    b.HasData(
+                        new
+                        {
+                            Id = 1,
+                            Color = "#f6c945",
+                            Name = "セッション1"
+                        },
+                        new
+                        {
+                            Id = 2,
+                            Color = "#a47be0",
+                            Name = "セッション2"
+                        },
+                        new
+                        {
+                            Id = 3,
+                            Color = "#3f9fe0",
+                            Name = "セッション3"
+                        });
+                });
 #pragma warning restore 612, 618
         }
     }

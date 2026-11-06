@@ -8,8 +8,9 @@ public record MinuteOffsetCount(int MinuteOffset, int Count);
 /// <summary>
 /// The clicks in one minute of the graph. This is one bar.
 /// Cumulative is the total from the start of the range up to and including this minute.
+/// SegmentId is the session that the minute belongs to. It is null if no session covers the minute.
 /// </summary>
-public record MinuteClicks(DateTime Minute, int Count, int Cumulative);
+public record MinuteClicks(DateTime Minute, int Count, int Cumulative, int? SegmentId);
 
 /// <summary>
 /// The data for the graph. From is included and To is not.

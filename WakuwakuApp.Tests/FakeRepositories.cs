@@ -34,3 +34,17 @@ public class FakeEventSettingRepository(EventSetting setting) : IEventSettingRep
         return Task.CompletedTask;
     }
 }
+
+public class FakeSegmentRepository(params Segment[] segments) : ISegmentRepository
+{
+    public IReadOnlyList<SegmentUpdate>? SavedUpdates { get; private set; }
+
+    public Task<IReadOnlyList<Segment>> GetAllAsync(CancellationToken cancellationToken) =>
+        Task.FromResult<IReadOnlyList<Segment>>(segments);
+
+    public Task<bool> UpdateAsync(IReadOnlyList<SegmentUpdate> updates, CancellationToken cancellationToken)
+    {
+        SavedUpdates = updates;
+        return Task.FromResult(true);
+    }
+}

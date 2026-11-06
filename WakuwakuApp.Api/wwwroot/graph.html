@@ -59,6 +59,28 @@
       height: min(62vh, 520px);
     }
 
+    .legend {
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: center;
+      gap: 4px 16px;
+      min-height: 20px;
+      margin: 0 auto 12px;
+      padding: 0;
+      list-style: none;
+      color: #555;
+      font-size: 13px;
+    }
+
+    .legend-color {
+      display: inline-block;
+      width: 12px;
+      height: 12px;
+      margin-right: 4px;
+      border-radius: 2px;
+      vertical-align: -1px;
+    }
+
     .view-toggle {
       display: block;
       min-width: 120px;
@@ -101,7 +123,7 @@
 
     .settings {
       max-width: 480px;
-      margin: 0 auto;
+      margin: 0 auto 16px;
       padding: 16px;
       border-radius: 8px;
       background: #fff;
@@ -153,10 +175,17 @@
       cursor: not-allowed;
     }
 
-    .range-message {
+    .form-message {
       display: inline-block;
       margin-left: 8px;
       font-size: 13px;
+    }
+
+    .segment-row {
+      margin: 0 0 12px;
+      padding: 12px 12px 4px;
+      border: 1px solid var(--border);
+      border-radius: 6px;
     }
   </style>
 </head>
@@ -164,6 +193,8 @@
   <div class="first-screen">
     <h1>わくわくグラフ</h1>
     <p class="title-en">Excitement Graph</p>
+
+    <ul id="legend" class="legend"></ul>
 
     <main class="chart-card">
       <p id="chart-title" class="chart-title"></p>
@@ -181,6 +212,33 @@
     <a class="page-link" href="index.html">ボタン画面へ</a>
   </div>
 
+  <section class="settings" aria-labelledby="segments-title">
+    <h2 id="segments-title">セッションの時間の区切り</h2>
+    <form id="segment-form">
+      <div id="segment-rows"></div>
+      <button id="segment-submit" class="apply-button" type="submit">反映</button>
+      <span id="segment-message" class="form-message" role="status"></span>
+    </form>
+  </section>
+
+  <!-- 学習メモ: template の中身は画面に出ない。graph.js がセッションの数だけ複製して使う。 -->
+  <template id="segment-row-template">
+    <div class="segment-row">
+      <div class="field">
+        <label>名前</label>
+        <input class="segment-name" type="text" maxlength="100" required>
+      </div>
+      <div class="field">
+        <label>開始</label>
+        <input class="segment-start" type="datetime-local">
+      </div>
+      <div class="field">
+        <label>終了</label>
+        <input class="segment-end" type="datetime-local">
+      </div>
+    </div>
+  </template>
+
   <section class="settings" aria-labelledby="settings-title">
     <h2 id="settings-title">グラフの表示範囲</h2>
     <form id="range-form">
@@ -193,7 +251,7 @@
         <input id="range-end" type="datetime-local" required>
       </div>
       <button id="range-submit" class="apply-button" type="submit">反映</button>
-      <span id="range-message" class="range-message" role="status"></span>
+      <span id="range-message" class="form-message" role="status"></span>
     </form>
   </section>
 

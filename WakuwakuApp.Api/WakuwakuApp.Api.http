@@ -22,3 +22,20 @@ Content-Type: application/json
 }
 
 ###
+
+GET {{WakuwakuApp.Api_HostAddress}}/api/segments
+
+###
+
+PUT {{WakuwakuApp.Api_HostAddress}}/api/segments
+Content-Type: application/json
+
+{
+  "segments": [
+    { "id": 1, "name": "セッション1", "startedAt": "2026-11-06T10:00:00Z", "endedAt": "2026-11-06T11:00:00Z" },
+    { "id": 2, "name": "セッション2", "startedAt": "2026-11-06T11:00:00Z", "endedAt": "2026-11-06T11:30:00Z" },
+    { "id": 3, "name": "セッション3", "startedAt": null, "endedAt": null }
+  ]
+}
+
+###

@@ -11,6 +11,7 @@ public class AppDbContext(DbContextOptions<AppDbContext> options) : DbContext(op
 {
     public DbSet<Click> Clicks => Set<Click>();
     public DbSet<EventSetting> EventSettings => Set<EventSetting>();
+    public DbSet<Segment> Segments => Set<Segment>();
 
     // All times in the app are UTC, so every DateTime uses the same converter.
     protected override void ConfigureConventions(ModelConfigurationBuilder configurationBuilder)
@@ -33,6 +34,18 @@ public class AppDbContext(DbContextOptions<AppDbContext> options) : DbContext(op
         {
             // 学習メモ: HasData は初期データ。マイグレーションで1行が入るので、アプリは「行がない場合」を考えなくて済む。
             entity.HasData(new EventSetting { Id = EventSetting.SingleRowId });
+        });
+
+        modelBuilder.Entity<Segment>(entity =>
+        {
+            entity.Property(s => s.Name).HasMaxLength(100);
+            entity.Property(s => s.Color).HasMaxLength(7);
+
+            // The number of sessions is fixed, so they are created here and the page only edits them.
+            entity.HasData(
+                new Segment { Id = 1, Name = "セッション1", Color = "#f6c945" },
+                new Segment { Id = 2, Name = "セッション2", Color = "#a47be0" },
+                new Segment { Id = 3, Name = "セッション3", Color = "#3f9fe0" });
         });
     }
 }

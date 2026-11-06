@@ -12,13 +12,60 @@ public class StatsServiceTests
         FakeClickRepository clicks,
         DateTime? startAt,
         DateTime? endAt,
-        DateTime? now = null)
+        DateTime? now = null,
+        params Segment[] segments)
     {
         var setting = new EventSetting { GraphStartAt = startAt, GraphEndAt = endAt };
         return new StatsService(
             clicks,
             new FakeEventSettingRepository(setting),
+            new FakeSegmentRepository(segments),
             new FakeTimeProvider(now ?? Utc(12, 0)));
+    }
+
+    private static Segment Session(int id, DateTime? startedAt, DateTime? endedAt) =>
+        new() { Id = id, Name = $"Session {id}", Color = "#000000", StartedAt = startedAt, EndedAt = endedAt };
+
+    [Fact]
+    public async Task Each_minute_belongs_to_the_session_that_covers_it()
+    {
+        var service = CreateService(
+            new FakeClickRepository(),
+            Utc(10, 0),
+            Utc(10, 5),
+            null,
+            Session(1, Utc(10, 1), Utc(10, 2)),
+            Session(2, Utc(10, 2), Utc(10, 4)));
+
+        var stats = await service.GetAsync(CancellationToken.None);
+
+        // The end of a session is not included, so 10:02 belongs only to session 2.
+        Assert.Equal([null, 1, 2, 2, null], stats.Minutes.Select(m => m.SegmentId));
+    }
+
+    [Fact]
+    public async Task A_session_wider_than_the_range_covers_only_the_minutes_shown()
+    {
+        var service = CreateService(
+            new FakeClickRepository(),
+            Utc(10, 0),
+            Utc(10, 2),
+            null,
+            Session(1, Utc(9, 0), Utc(11, 0)));
+
+        var stats = await service.GetAsync(CancellationToken.None);
+
+        Assert.Equal([1, 1], stats.Minutes.Select(m => m.SegmentId));
+    }
+
+    [Fact]
+    public async Task A_session_with_no_times_covers_no_minutes()
+    {
+        var service = CreateService(new FakeClickRepository(), Utc(10, 0), Utc(10, 2), null, Session(1, null, null));
+
+        var stats = await service.GetAsync(CancellationToken.None);
+
+        Assert.All(stats.Minutes, minute => Assert.Null(minute.SegmentId));
     }
 
     [Fact]

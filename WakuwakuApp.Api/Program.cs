@@ -23,6 +23,8 @@ builder.Services.AddScoped<IClickRepository, ClickRepository>();
 builder.Services.AddScoped<IClickService, ClickService>();
 builder.Services.AddScoped<IEventSettingRepository, EventSettingRepository>();
 builder.Services.AddScoped<ISettingsService, SettingsService>();
+builder.Services.AddScoped<ISegmentRepository, SegmentRepository>();
+builder.Services.AddScoped<ISegmentService, SegmentService>();
 builder.Services.AddScoped<IStatsService, StatsService>();
 
 var app = builder.Build();
