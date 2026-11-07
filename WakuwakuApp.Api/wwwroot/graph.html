@@ -241,6 +241,12 @@
       font-size: 13px;
     }
 
+    .form-note {
+      margin: 0 0 12px;
+      color: var(--text);
+      font-size: 0.85rem;
+    }
+
     .segment-row {
       margin: 0 0 12px;
       padding: 12px 12px 4px;
@@ -288,6 +294,7 @@
 
   <section class="settings" aria-labelledby="segments-title">
     <h2 id="segments-title">セッションの時間の区切り</h2>
+    <p class="form-note">終了を空にすると、次のセッションの開始まで続きます。</p>
     <form id="segment-form">
       <div id="segment-rows"></div>
       <button id="segment-submit" class="apply-button" type="submit">反映</button>

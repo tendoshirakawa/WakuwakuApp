@@ -46,10 +46,34 @@ public class UpdateSegmentsRequestTests
         Assert.Contains("only once", Errors(Session(1, null, null), Session(1, null, null)));
 
     [Fact]
-    public void Only_a_start_is_rejected() => Assert.Contains("both a start and an end", Errors(Session(1, Ten, null)));
+    public void Only_a_start_is_accepted() => Assert.Empty(Errors(Session(1, Ten, null)));
 
     [Fact]
-    public void Only_an_end_is_rejected() => Assert.Contains("both a start and an end", Errors(Session(1, null, Ten)));
+    public void Sessions_with_only_starts_are_accepted() =>
+        Assert.Empty(Errors(Session(1, Ten, null), Session(2, Ten.AddHours(1), null), Session(3, null, null)));
+
+    [Fact]
+    public void A_session_with_only_a_start_can_come_before_a_timed_one() =>
+        Assert.Empty(Errors(Session(1, Ten, null), Session(2, Ten.AddHours(1), Ten.AddHours(2))));
+
+    [Fact]
+    public void Only_an_end_is_rejected() => Assert.Contains("needs a start", Errors(Session(1, null, Ten)));
+
+    [Fact]
+    public void A_start_far_in_the_future_is_rejected_without_an_end() =>
+        Assert.Contains("2000 to 2099", Errors(Session(1, new DateTimeOffset(2100, 1, 1, 0, 0, 0, TimeSpan.Zero), null)));
+
+    [Fact]
+    public void A_start_with_seconds_is_rejected_without_an_end() =>
+        Assert.Contains("whole minute", Errors(Session(1, Ten.AddSeconds(10), null)));
+
+    [Fact]
+    public void Two_sessions_with_the_same_start_are_rejected() =>
+        Assert.Contains("overlap", Errors(Session(1, Ten, null), Session(2, Ten, Ten.AddHours(1))));
+
+    [Fact]
+    public void A_start_inside_a_timed_session_is_rejected() =>
+        Assert.Contains("overlap", Errors(Session(1, Ten, Ten.AddHours(1)), Session(2, Ten.AddMinutes(30), null)));
 
     [Fact]
     public void An_end_before_the_start_is_rejected() =>

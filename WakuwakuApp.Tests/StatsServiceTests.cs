@@ -124,6 +124,54 @@ public class StatsServiceTests
     }
 
     [Fact]
+    public async Task A_session_with_no_end_lasts_until_the_next_session_starts()
+    {
+        var service = CreateService(
+            new FakeClickRepository(),
+            Utc(10, 0),
+            Utc(10, 5),
+            null,
+            Session(2, Utc(10, 3), Utc(10, 4)),
+            Session(1, Utc(10, 1), null));
+
+        var stats = await service.GetAsync(CancellationToken.None);
+
+        Assert.Equal([null, 1, 1, 2, null], stats.Minutes.Select(m => m.SegmentId));
+    }
+
+    [Fact]
+    public async Task Two_sessions_with_no_end_follow_each_other()
+    {
+        var service = CreateService(
+            new FakeClickRepository(),
+            Utc(10, 0),
+            Utc(10, 4),
+            null,
+            Session(1, Utc(10, 1), null),
+            Session(2, Utc(10, 3), null));
+
+        var stats = await service.GetAsync(CancellationToken.None);
+
+        Assert.Equal([null, 1, 1, 2], stats.Minutes.Select(m => m.SegmentId));
+    }
+
+    [Fact]
+    public async Task The_last_session_with_no_end_lasts_to_the_end_of_the_graph()
+    {
+        var service = CreateService(
+            new FakeClickRepository(),
+            Utc(10, 0),
+            Utc(10, 4),
+            null,
+            Session(1, Utc(10, 1), Utc(10, 2)),
+            Session(2, Utc(10, 2), null));
+
+        var stats = await service.GetAsync(CancellationToken.None);
+
+        Assert.Equal([null, 1, 2, 2], stats.Minutes.Select(m => m.SegmentId));
+    }
+
+    [Fact]
     public async Task A_session_with_no_times_covers_no_minutes()
     {
         var service = CreateService(new FakeClickRepository(), Utc(10, 0), Utc(10, 2), null, Session(1, null, null));

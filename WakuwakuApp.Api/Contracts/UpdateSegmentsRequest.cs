@@ -4,6 +4,7 @@ namespace WakuwakuApp.Api.Contracts;
 
 /// <summary>
 /// The values for one session. Leave both times empty for a session that has no time yet.
+/// Leave only the end empty for a session that lasts until the next session starts.
 /// </summary>
 public record SegmentInput(
     int Id,
@@ -39,12 +40,15 @@ public record UpdateSegmentsRequest([Required] IReadOnlyList<SegmentInput>? Segm
 
         foreach (var segment in Segments)
         {
-            if (segment.StartedAt is null != segment.EndedAt is null)
+            // 学習メモ: 当日は終わりの時刻が分からないまま次のセッションが始まることがあるので、開始だけでも保存できる。
+            // 終了が空のセッションは、次のセッションの開始まで続く(後にセッションがなければ、グラフの終わりまで)。
+            // 終了だけがあるセッションは、いつ始まったか決められないので受け付けない。
+            if (segment.StartedAt is null && segment.EndedAt is not null)
             {
-                yield return Error($"Session {segment.Id} needs both a start and an end.");
+                yield return Error($"Session {segment.Id} needs a start.");
             }
-            else if (segment.StartedAt is { } startedAt && segment.EndedAt is { } endedAt
-                && (!AllowedTimes.Contains(startedAt) || !AllowedTimes.Contains(endedAt)))
+            else if ((segment.StartedAt is { } startedAt && !AllowedTimes.Contains(startedAt))
+                || (segment.EndedAt is { } endedAt && !AllowedTimes.Contains(endedAt)))
             {
                 yield return Error($"Session {segment.Id}: {AllowedTimes.Message}");
             }
@@ -59,15 +63,16 @@ public record UpdateSegmentsRequest([Required] IReadOnlyList<SegmentInput>? Segm
         }
 
         // Each minute has one color on the graph, so two sessions cannot share a minute.
-        var timed = Segments
-            .Where(s => s.StartedAt is not null && s.EndedAt is not null)
+        var started = Segments
+            .Where(s => s.StartedAt is not null)
             .OrderBy(s => s.StartedAt)
             .ToList();
 
         // 学習メモ: 開始の順に並べると、重なりがあるなら必ず隣どうしで見つかる。全部の組み合わせを比べなくて済む。
-        foreach (var (earlier, later) in timed.Zip(timed.Skip(1)))
+        // 終了が空のセッションは次の開始で終わるので、後ろのセッションと重なることはない。ただし開始が同じだと長さが0になるので断る。
+        foreach (var (earlier, later) in started.Zip(started.Skip(1)))
         {
-            if (later.StartedAt < earlier.EndedAt)
+            if (later.StartedAt < (earlier.EndedAt ?? later.StartedAt) || later.StartedAt == earlier.StartedAt)
             {
                 yield return Error($"Sessions {earlier.Id} and {later.Id} overlap.");
             }

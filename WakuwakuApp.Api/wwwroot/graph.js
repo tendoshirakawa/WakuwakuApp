@@ -173,20 +173,29 @@ const loadGraph = runOneAtATime(async () => {
 });
 
 // Shows the sessions inside the graph range in time order, such as "14:53-15:07 Azbil".
+// A session with no end is shown as "14:53- Azbil".
 function drawLegend() {
   const from = new Date(latestStats.from);
   const to = new Date(latestStats.to);
-  const items = latestSegments
-    .filter((segment) => segment.startedAt && segment.endedAt)
-    .filter((segment) => new Date(segment.startedAt) < to && new Date(segment.endedAt) > from)
-    .sort((a, b) => new Date(a.startedAt) - new Date(b.startedAt))
-    .map((segment) => {
+  const started = latestSegments
+    .filter((segment) => segment.startedAt)
+    .sort((a, b) => new Date(a.startedAt) - new Date(b.startedAt));
+  // 学習メモ: 終了が空のセッションは、次のセッションの開始まで続く(サーバーの StatsService と同じ決まり)。
+  // 範囲に入るかを判断するときだけ、この終わりを使う。後にセッションがなければ、いつまでも続くものとして扱う。
+  const items = started
+    .map((segment, index) => {
+      const next = started[index + 1];
+      const endsAt = segment.endedAt ?? next?.startedAt;
+      return { segment, endsAt: endsAt ? new Date(endsAt) : null };
+    })
+    .filter(({ segment, endsAt }) => new Date(segment.startedAt) < to && (endsAt === null || endsAt > from))
+    .map(({ segment }) => {
       const item = document.createElement("li");
       const color = document.createElement("span");
       color.className = "legend-color";
       color.style.background = segment.color;
       const start = formatTime(new Date(segment.startedAt));
-      const end = formatTime(new Date(segment.endedAt));
+      const end = segment.endedAt ? formatTime(new Date(segment.endedAt)) : "";
       // 学習メモ: append に文字列を渡すと、HTML ではなく文字として追加される。名前にタグが入っていても動作しない。
       item.append(color, `${start}-${end} ${segment.name}`);
       return item;
@@ -434,7 +443,7 @@ function saveSegments(event) {
     { segments },
     segmentSubmit,
     segmentMessage,
-    "名前を入れ、開始と終了は両方入れて、終了を開始より後にし、時間が重ならないようにしてください",
+    "名前を入れてください。終了だけは入れられません。終了は開始より後にし、時間が重ならないようにしてください",
     () => {
       hasUnsavedSegments = false;
       loadSegmentForm();

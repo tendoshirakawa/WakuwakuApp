@@ -23,7 +23,7 @@ public class StatsService(
 
         var counts = await clickRepository.GetCountsPerMinuteAsync(from, to, cancellationToken);
         var countByOffset = counts.ToDictionary(c => c.MinuteOffset, c => c.Count);
-        var segments = await segmentRepository.GetAllAsync(cancellationToken);
+        var segments = WithEnds(await segmentRepository.GetAllAsync(cancellationToken));
 
         // 学習メモ: DB はクリックがあった分の行しか返さない。そのままだと0回の分の棒が抜けて、横軸の時間がずれる。
         // そこで範囲の全部の分を順に作り、辞書になければ 0 にしている。
@@ -54,10 +54,30 @@ public class StatsService(
     }
 
     // 学習メモ: 開始は含み、終了は含まない。11:00 に終わるセッションと 11:00 に始まるセッションが並んでも、1分が2つに入らない。
-    // 時刻が null のセッションは、比較の結果が false になるので選ばれない。
-    private static int? FindSegmentId(IReadOnlyList<Segment> segments, DateTime minute)
+    // 開始がないセッションは WithEnds で除いてある。
+    private static int? FindSegmentId(IReadOnlyList<(int Id, DateTime Start, DateTime End)> segments, DateTime minute)
     {
-        return segments.FirstOrDefault(s => s.StartedAt <= minute && minute < s.EndedAt)?.Id;
+        return segments
+            .Where(s => s.Start <= minute && minute < s.End)
+            .Select(s => (int?)s.Id)
+            .FirstOrDefault();
+    }
+
+    // Gives every session that has a start its end. A session with no end lasts until the next session starts,
+    // or for ever when no session comes after it.
+    private static List<(int Id, DateTime Start, DateTime End)> WithEnds(IReadOnlyList<Segment> segments)
+    {
+        var started = segments
+            .Where(s => s.StartedAt is not null)
+            .OrderBy(s => s.StartedAt)
+            .ToList();
+
+        return started
+            .Select((segment, index) => (
+                segment.Id,
+                segment.StartedAt!.Value,
+                segment.EndedAt ?? (index + 1 < started.Count ? started[index + 1].StartedAt!.Value : DateTime.MaxValue)))
+            .ToList();
     }
 
     private (DateTime From, DateTime To) GetRange(EventSetting setting)
