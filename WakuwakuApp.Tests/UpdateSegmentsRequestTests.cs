@@ -29,6 +29,13 @@ public class UpdateSegmentsRequestTests
         Assert.Empty(Errors(Session(1, Ten, Ten.AddHours(1)), Session(2, null, null), Session(3, Ten.AddHours(2), Ten.AddHours(3))));
 
     [Fact]
+    public void A_session_far_in_the_future_is_rejected()
+    {
+        var end = new DateTimeOffset(9999, 12, 31, 23, 0, 0, TimeSpan.Zero);
+        Assert.Contains("2000 to 2099", Errors(Session(1, end.AddHours(-1), end)));
+    }
+
+    [Fact]
     public void An_empty_list_is_rejected() => Assert.Contains("must be sent", Errors());
 
     [Fact]

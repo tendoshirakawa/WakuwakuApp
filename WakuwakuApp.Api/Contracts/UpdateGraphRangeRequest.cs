@@ -22,7 +22,11 @@ public record UpdateGraphRangeRequest(
             yield break; // [Required] reports this case.
         }
 
-        if (EndAt <= StartAt)
+        if (!AllowedTimes.Contains(StartAt.Value) || !AllowedTimes.Contains(EndAt.Value))
+        {
+            yield return new ValidationResult(AllowedTimes.Message, [nameof(StartAt), nameof(EndAt)]);
+        }
+        else if (EndAt <= StartAt)
         {
             yield return new ValidationResult("EndAt must be after StartAt.", [nameof(EndAt)]);
         }

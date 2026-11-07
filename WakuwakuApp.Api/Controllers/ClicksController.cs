@@ -1,5 +1,7 @@
 using Microsoft.AspNetCore.Mvc;
+using Microsoft.AspNetCore.RateLimiting;
 using WakuwakuApp.Api.Contracts;
+using WakuwakuApp.Api.RateLimiting;
 using WakuwakuApp.Api.Services;
 
 namespace WakuwakuApp.Api.Controllers;
@@ -20,7 +22,12 @@ public class ClicksController(IClickService clickService) : ControllerBase
     /// </summary>
     // 学習メモ: app.js の fetch が Controller を直接呼ぶわけではない。
     // ASP.NET Core が URL と POST を見て、[Route] と [HttpPost] が一致するこのメソッドを選ぶ。
+    // 学習メモ: [EnableRateLimiting] で、Program.cs の UseRateLimiter が数える対象をこのメソッドだけにしている。
+    // 制限を超えたリクエストは、ここに来る前に 429 で返されるので、DB に届かない。
+    // [RequestSizeLimit] は本文の大きさの上限。ClientId だけなら 100 バイトほどなので、大きな本文を読み込む前に 413 で断る。
     [HttpPost]
+    [EnableRateLimiting(ClickRateLimit.PolicyName)]
+    [RequestSizeLimit(1_024)]
     public async Task<IActionResult> Create(
         RecordClickRequest request,
         CancellationToken cancellationToken)

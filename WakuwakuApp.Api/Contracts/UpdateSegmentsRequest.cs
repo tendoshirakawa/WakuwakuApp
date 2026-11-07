@@ -43,6 +43,11 @@ public record UpdateSegmentsRequest([Required] IReadOnlyList<SegmentInput>? Segm
             {
                 yield return Error($"Session {segment.Id} needs both a start and an end.");
             }
+            else if (segment.StartedAt is { } startedAt && segment.EndedAt is { } endedAt
+                && (!AllowedTimes.Contains(startedAt) || !AllowedTimes.Contains(endedAt)))
+            {
+                yield return Error($"Session {segment.Id}: {AllowedTimes.Message}");
+            }
             else if (segment.EndedAt <= segment.StartedAt)
             {
                 yield return Error($"Session {segment.Id} must end after it starts.");

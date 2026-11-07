@@ -1,5 +1,7 @@
+using Microsoft.AspNetCore.HttpOverrides;
 using Microsoft.EntityFrameworkCore;
 using WakuwakuApp.Api.Data;
+using WakuwakuApp.Api.RateLimiting;
 using WakuwakuApp.Api.Realtime;
 using WakuwakuApp.Api.Repositories;
 using WakuwakuApp.Api.Services;
@@ -44,9 +46,22 @@ builder.Services.AddSingleton<IClickChangeTracker, ClickChangeTracker>();
 builder.Services.AddSingleton<IGraphNotifier, SignalRGraphNotifier>();
 builder.Services.AddHostedService<ClickChangeBroadcaster>();
 
+builder.Services.AddClickRateLimit();
+
+// 学習メモ: Cloudflare のトンネルを通すと、アプリには同じ PC の cloudflared からの接続に見えて、全員の IP が 127.0.0.1 になる。
+// 本当の IP は X-Forwarded-For ヘッダーに入って届くので、それを RemoteIpAddress に入れ直す。レート制限はこの値で数える。
+// 既定では、同じ PC(ループバック)からの接続のヘッダーしか信用しない。トンネルを通さず直接つないだ人がヘッダーを書いても無視される。
+// トンネルを通る人がヘッダーを書いた場合は、Cloudflare がその末尾に本当の IP を足す。ForwardLimit の既定は 1 なので、末尾の1つだけを使い、
+// 利用者が書いた左側の値は使わない。トンネルの中で偽装できないのはこのため(ADR-0008)。
+builder.Services.Configure<ForwardedHeadersOptions>(options =>
+    options.ForwardedHeaders = ForwardedHeaders.XForwardedFor);
+
 var app = builder.Build();
 
 // Configure the HTTP request pipeline. The steps below run in this order.
+// The IP address must be fixed first, because the rate limiter below reads it.
+app.UseForwardedHeaders();
+
 if (app.Environment.IsDevelopment())
 {
     app.MapOpenApi();
@@ -57,6 +72,11 @@ app.UseHttpsRedirection();
 // Serve the page and script in the wwwroot folder. "/" opens index.html.
 app.UseDefaultFiles();
 app.UseStaticFiles();
+
+// 学習メモ: UseRateLimiter は、どのメソッドに届くかが決まった後(UseRouting の後)に置く。
+// そうしないと [EnableRateLimiting] が付いているかを判断できない。静的ファイルは上で返すので、ここでは数えない。
+app.UseRouting();
+app.UseRateLimiter();
 
 app.MapControllers();
 app.MapHub<WakuwakuHub>("/hubs/wakuwaku");

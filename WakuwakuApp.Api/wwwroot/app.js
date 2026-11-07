@@ -128,6 +128,13 @@ async function sendClick() {
       body: JSON.stringify({ clientId })
     });
 
+    // 学習メモ: 429 はサーバーが壊れたのではなく、押す速さが制限を超えたという意味。少し待てばまた保存できるので、別の文言にする。
+    // 1秒あたりの回数は1台の IP 全体で数えるので、同じ Wi-Fi の人が一斉に押しても出ることがある。
+    if (response.status === 429) {
+      showClickError("押すのが速すぎます。少しゆっくり押してください");
+      return;
+    }
+
     // fetch does not fail on an HTTP error such as 500, so check the status here.
     if (!response.ok) {
       throw new Error(`HTTP ${response.status}`);
@@ -136,8 +143,13 @@ async function sendClick() {
     errorMessage.hidden = true;
     showWord();
   } catch {
-    errorMessage.hidden = false;
+    showClickError("保存できませんでした");
   }
+}
+
+function showClickError(message) {
+  errorMessage.textContent = message;
+  errorMessage.hidden = false;
 }
 
 // 学習メモ: ボタンが押されると、この設定によって sendClick が呼ばれる。
