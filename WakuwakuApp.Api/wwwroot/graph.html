@@ -73,6 +73,16 @@
       font-size: 10px;
     }
 
+    /* Read by screen readers but not shown. */
+    .visually-hidden {
+      position: absolute;
+      width: 1px;
+      height: 1px;
+      overflow: hidden;
+      clip: rect(0 0 0 0);
+      white-space: nowrap;
+    }
+
     .pop-count {
       display: inline-flex;
       align-items: center;
@@ -245,9 +255,11 @@
     <p class="title-en">Excitement Graph</p>
 
     <div class="viewers">
-      <span class="pop-count" aria-label="みんなで割った風船の数">
+      <!-- aria-label on a plain span is not read by most screen readers, so the label is hidden text instead. -->
+      <span class="pop-count">
         <span class="pop-balloon" aria-hidden="true"></span>
         <span aria-hidden="true">×</span>
+        <span class="visually-hidden">みんなで割った風船の数</span>
         <span id="pop-count">0</span>
       </span>
       <label for="viewer-count">視聴者数 <span class="viewers-en">Viewers</span></label>

@@ -14,7 +14,11 @@ public class FakeClickRepository(params MinuteOffsetCount[] counts) : IClickRepo
     public Exception? SaveError { get; init; }
     public long TotalClicks { get; init; }
 
-    public Task<long> CountAsync(CancellationToken cancellationToken) => Task.FromResult(TotalClicks);
+    // Settable, so that a test can make the database fail once and then work again.
+    public Exception? CountError { get; set; }
+
+    public Task<long> CountAsync(CancellationToken cancellationToken) =>
+        CountError is not null ? Task.FromException<long>(CountError) : Task.FromResult(TotalClicks);
 
     public Task AddAsync(Click click, CancellationToken cancellationToken)
     {

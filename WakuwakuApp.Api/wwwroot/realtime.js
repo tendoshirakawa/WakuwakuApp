@@ -22,14 +22,17 @@ function startRealtime({ handlers, onConnected, onProblem }) {
     })
     .build();
 
+  // 学習メモ: onConnected は try の外で呼ぶ。中に置くと、onConnected の中のエラーも「接続の失敗」として扱われ、
+  // つながっているのに connect をもう一度呼んでしまう。start はつながっている間は失敗するので、案内が消えなくなる。
   async function connect() {
     try {
       await connection.start();
-      onConnected();
     } catch {
       onProblem("サーバーに接続できません。再接続しています");
       setTimeout(connect, RECONNECT_DELAY_MS);
+      return;
     }
+    onConnected();
   }
 
   for (const [name, handler] of Object.entries(handlers)) {

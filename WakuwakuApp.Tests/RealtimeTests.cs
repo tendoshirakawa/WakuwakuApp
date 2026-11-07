@@ -14,10 +14,11 @@ public class RealtimeTests
     private static ClickChangeBroadcaster CreateBroadcaster(
         IClickChangeTracker tracker,
         IGraphNotifier notifier,
-        long totalClicks = 0)
+        long totalClicks = 0,
+        FakeClickRepository? clicks = null)
     {
         var services = new ServiceCollection();
-        services.AddSingleton<IClickRepository>(new FakeClickRepository { TotalClicks = totalClicks });
+        services.AddSingleton<IClickRepository>(clicks ?? new FakeClickRepository { TotalClicks = totalClicks });
         services.AddOptions<BalloonOptions>();
         services.AddScoped<IBalloonService, BalloonService>();
 
@@ -109,6 +110,25 @@ public class RealtimeTests
         await broadcaster.BroadcastIfChangedAsync(CancellationToken.None);
 
         Assert.Equal(1, notifier.ClicksChangedCount);
+    }
+
+    // For example, the database is not reachable for a moment. The broadcaster must keep running and try again.
+    [Fact]
+    public async Task A_failed_database_read_is_tried_again_on_the_next_tick()
+    {
+        var tracker = new ClickChangeTracker();
+        var notifier = new FakeGraphNotifier();
+        var clicks = new FakeClickRepository { TotalClicks = 5, CountError = new InvalidOperationException() };
+        var broadcaster = CreateBroadcaster(tracker, notifier, clicks: clicks);
+        tracker.MarkChanged();
+
+        await broadcaster.BroadcastIfChangedAsync(CancellationToken.None);
+        var countAfterFailure = notifier.ClicksChangedCount;
+        clicks.CountError = null;
+        await broadcaster.BroadcastIfChangedAsync(CancellationToken.None);
+
+        Assert.Equal(0, countAfterFailure);
+        Assert.Equal(5, notifier.LastBalloon?.TotalClicks);
     }
 
     [Fact]
