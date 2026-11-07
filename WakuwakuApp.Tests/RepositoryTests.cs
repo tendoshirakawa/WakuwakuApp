@@ -103,11 +103,11 @@ public class RepositoryTests : IAsyncLifetime
     }
 
     [Fact]
-    public async Task The_seed_data_has_three_sessions_with_no_times()
+    public async Task The_seed_data_has_four_sessions_with_no_times()
     {
         var segments = await new SegmentRepository(dbContext).GetAllAsync(CancellationToken.None);
 
-        Assert.Equal([1, 2, 3], segments.Select(s => s.Id));
+        Assert.Equal([1, 2, 3, 4], segments.Select(s => s.Id));
         Assert.All(segments, segment => Assert.Null(segment.StartedAt));
     }
 
@@ -120,7 +120,8 @@ public class RepositoryTests : IAsyncLifetime
             [
                 new SegmentUpdate(1, "First", null, null),
                 new SegmentUpdate(2, "Azbil", From, To),
-                new SegmentUpdate(3, "Third", null, null)
+                new SegmentUpdate(3, "Third", null, null),
+                new SegmentUpdate(4, "Fourth", null, null)
             ],
             CancellationToken.None);
 
@@ -140,6 +141,7 @@ public class RepositoryTests : IAsyncLifetime
             [
                 new SegmentUpdate(1, "Changed", null, null),
                 new SegmentUpdate(2, "Second", null, null),
+                new SegmentUpdate(3, "Third", null, null),
                 new SegmentUpdate(99, "Unknown", null, null)
             ],
             CancellationToken.None);

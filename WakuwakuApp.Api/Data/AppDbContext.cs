@@ -42,10 +42,13 @@ public class AppDbContext(DbContextOptions<AppDbContext> options) : DbContext(op
             entity.Property(s => s.Color).HasMaxLength(7);
 
             // The number of sessions is fixed, so they are created here and the page only edits them.
+            // There are four because the original app had four parts: three schools and Azbil.
+            // 学習メモ: HasData に行を足してからマイグレーションを作ると、その行の InsertData が自動で入る(消すと DeleteData になる)。
             entity.HasData(
                 new Segment { Id = 1, Name = "セッション1", Color = "#f6c945" },
                 new Segment { Id = 2, Name = "セッション2", Color = "#a47be0" },
-                new Segment { Id = 3, Name = "セッション3", Color = "#3f9fe0" });
+                new Segment { Id = 3, Name = "セッション3", Color = "#3f9fe0" },
+                new Segment { Id = 4, Name = "セッション4", Color = "#4cb782" });
         });
     }
 }

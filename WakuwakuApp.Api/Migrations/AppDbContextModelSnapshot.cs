@@ -117,6 +117,12 @@ namespace WakuwakuApp.Api.Migrations
                             Id = 3,
                             Color = "#3f9fe0",
                             Name = "セッション3"
+                        },
+                        new
+                        {
+                            Id = 4,
+                            Color = "#4cb782",
+                            Name = "セッション4"
                         });
                 });
 #pragma warning restore 612, 618
