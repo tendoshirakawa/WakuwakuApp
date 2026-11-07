@@ -1,21 +1,22 @@
 using System.Text.Json;
-using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.Mvc.Testing;
 using Microsoft.AspNetCore.TestHost;
+using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.DependencyInjection.Extensions;
 using Microsoft.Extensions.Options;
+using WakuwakuApp.Api.RateLimiting;
 using WakuwakuApp.Api.Repositories;
+using WakuwakuApp.Api.Services;
 
 namespace WakuwakuApp.Tests;
 
 /// <summary>
-/// Checks things that only show up when the whole app runs: the settings checked at startup,
-/// and the JSON names that app.js and graph.js read.
+/// Checks the settings checked at startup, and the JSON names that app.js and graph.js read.
 /// </summary>
 public class ApiContractTests
 {
-    private static WebApplicationFactory<Program> CreateFactory(Action<IWebHostBuilder>? configure = null)
+    private static WebApplicationFactory<Program> CreateFactory()
     {
         return new WebApplicationFactory<Program>().WithWebHostBuilder(builder =>
         {
@@ -24,23 +25,49 @@ public class ApiContractTests
                 services.RemoveAll<IClickRepository>();
                 services.AddSingleton<IClickRepository>(new FakeClickRepository { TotalClicks = 250 });
             });
-            configure?.Invoke(builder);
         });
     }
 
     // 学習メモ: ValidateOnStart があるので、設定の誤りは最初のリクエストではなく起動の時点で例外になる。
-    // CreateClient がアプリを起動するので、ここで例外が出ることを確かめている。
+    // 起動のときに呼ばれるのは IStartupValidator。アプリ全体を起動して確かめる書き方では、GitHub Actions で1回だけ
+    // OptionsValidationException ではなく ObjectDisposedException になった(手元では15回とも成功)。
+    // 原因は確かめていないが、起動に失敗した後の片付けとの順番の問題と考えている。
+    // そこで Program.cs と同じ登録のメソッドだけを使い、起動時の検証を直接呼んでいる。
+    // Program.cs がこのメソッドを呼んでいることまでは確かめていない(ClickRateLimitTests が設定を変えて動くことで間接的に分かる)。
     [Theory]
     [InlineData("Balloon:ClicksPerBurst")]
     [InlineData("ClickRateLimit:PermitLimit")]
     [InlineData("ClickRateLimit:WindowSeconds")]
-    public void The_app_does_not_start_with_a_zero_setting(string key)
+    public void The_startup_check_fails_with_a_zero_setting(string key)
     {
-        using var factory = CreateFactory(builder => builder.UseSetting(key, "0"));
+        var configuration = new ConfigurationBuilder()
+            .AddInMemoryCollection(new Dictionary<string, string?> { [key] = "0" })
+            .Build();
+        var services = new ServiceCollection()
+            .AddSingleton<IConfiguration>(configuration)
+            .AddBalloonOptions()
+            .AddClickRateLimit();
+        using var provider = services.BuildServiceProvider();
 
-        var exception = Assert.ThrowsAny<Exception>(() => factory.CreateClient());
+        var validator = provider.GetRequiredService<IStartupValidator>();
 
-        Assert.IsType<OptionsValidationException>(exception.GetBaseException());
+        var exception = Assert.Throws<OptionsValidationException>(validator.Validate);
+        Assert.Contains(key.Split(':')[1], exception.Message);
+    }
+
+    [Fact]
+    public void The_settings_in_appsettings_pass_the_startup_check()
+    {
+        var configuration = new ConfigurationBuilder()
+            .AddJsonFile(Path.Combine(AppContext.BaseDirectory, "appsettings.json"))
+            .Build();
+        var services = new ServiceCollection()
+            .AddSingleton<IConfiguration>(configuration)
+            .AddBalloonOptions()
+            .AddClickRateLimit();
+        using var provider = services.BuildServiceProvider();
+
+        provider.GetRequiredService<IStartupValidator>().Validate();
     }
 
     // 学習メモ: C# のプロパティ名は TotalClicks だが、JSON では totalClicks(先頭が小文字)になる。ASP.NET Core の既定の変換。

@@ -32,12 +32,7 @@ builder.Services.AddScoped<ISegmentService, SegmentService>();
 builder.Services.AddScoped<IStatsService, StatsService>();
 builder.Services.AddScoped<IBalloonService, BalloonService>();
 
-// 学習メモ: appsettings.json の Balloon の値を BalloonOptions に読み込む。
-// ValidateOnStart は起動時に値を確かめるので、0 のような設定はクリックが来る前にエラーで気づける。
-builder.Services.AddOptions<BalloonOptions>()
-    .BindConfiguration(BalloonOptions.SectionName)
-    .ValidateDataAnnotations()
-    .ValidateOnStart();
+builder.Services.AddBalloonOptions();
 
 // 学習メモ: Tracker はフラグを全リクエストで共有するので Singleton にする。Scoped だとリクエストごとに別のフラグになる。
 // Notifier は状態を持たないが、Singleton の ClickChangeBroadcaster から使うので Singleton にする。

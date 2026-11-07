@@ -15,3 +15,17 @@ public class BalloonOptions
     [Range(1, 1_000_000)]
     public int ClicksPerBurst { get; set; } = 100;
 }
+
+public static class BalloonOptionsRegistration
+{
+    // 学習メモ: appsettings.json の Balloon の値を BalloonOptions に読み込む。
+    // ValidateOnStart は起動時に値を確かめるので、0 のような設定はクリックが来る前にエラーで気づける。
+    public static IServiceCollection AddBalloonOptions(this IServiceCollection services)
+    {
+        services.AddOptions<BalloonOptions>()
+            .BindConfiguration(BalloonOptions.SectionName)
+            .ValidateDataAnnotations()
+            .ValidateOnStart();
+        return services;
+    }
+}
