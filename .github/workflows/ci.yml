@@ -1,12 +1,16 @@
 # Builds the app and runs all tests on every push and pull request.
 # 学習メモ: 統合テストは SQL Server LocalDB を使うので、Windows のマシンで動かす。
-# GitHub の Windows のイメージに LocalDB が入っていない場合に備えて、なければ Chocolatey で入れる。
+# GitHub の Windows のイメージに LocalDB が入っていない場合に備えて、なければ Chocolatey で入れる(2026-11-07 のイメージには入っていた)。
+# permissions で、このワークフローが使うトークンをコードの読み取りだけに絞る。ビルドとテストに書き込みは要らない。
 name: CI
 
 on:
   push:
     branches: [master]
   pull_request:
+
+permissions:
+  contents: read
 
 jobs:
   build-and-test:
@@ -24,6 +28,7 @@ jobs:
         run: |
           if (-not (Get-Command SqlLocalDB -ErrorAction SilentlyContinue)) {
             choco install sqllocaldb --no-progress -y
+            if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
             $env:Path = [Environment]::GetEnvironmentVariable("Path", "Machine")
           }
           SqlLocalDB info
