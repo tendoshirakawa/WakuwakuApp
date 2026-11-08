@@ -19,6 +19,8 @@
     }
 
     body {
+      /* Confetti near the edge of a narrow phone must not make the page scroll sideways. */
+      overflow-x: clip;
       min-height: 100vh;
       min-height: 100dvh;
       margin: 0;
@@ -64,6 +66,11 @@
       padding-top: 104px;
     }
 
+    /* Holds the balloon and the burst, so that the burst stays visible while the balloon fades out. */
+    .balloon-area {
+      position: relative;
+    }
+
     .balloon {
       --balloon-scale: 1;
       position: relative;
@@ -95,6 +102,44 @@
       border-radius: 2px;
       background: #e85ca6;
       transform: translateX(-50%);
+    }
+
+    /* The middle of the balloon at its largest size, where the words and confetti come out. */
+    .burst {
+      position: absolute;
+      left: 50%;
+      bottom: 117px;
+      width: 0;
+      height: 0;
+      pointer-events: none;
+    }
+
+    .burst-word,
+    .confetti {
+      position: absolute;
+      left: 0;
+      top: 0;
+    }
+
+    .burst-word {
+      color: var(--pink);
+      font-size: 16px;
+      font-weight: 700;
+      white-space: nowrap;
+      text-shadow: 0 0 4px #fff, 0 0 8px #fff;
+      animation: burst-word 1600ms ease-out both;
+    }
+
+    .burst-word.is-main {
+      color: #ff4fa3;
+      font-size: 30px;
+    }
+
+    .confetti {
+      width: 8px;
+      height: 12px;
+      border-radius: 2px;
+      animation: confetti-fly 1480ms ease-out var(--delay) both;
     }
 
     .wakuwaku-button {
@@ -184,6 +229,47 @@
       }
     }
 
+    /* translate(-50%, -50%) keeps each word centred on the point it flies to. */
+    @keyframes burst-word {
+      from {
+        opacity: 0;
+        transform: translate(-50%, -50%) scale(.3);
+      }
+
+      20% {
+        opacity: 1;
+        transform: translate(calc(-50% + var(--x)), calc(-50% + var(--y))) scale(1.1);
+      }
+
+      70% {
+        opacity: 1;
+        transform: translate(calc(-50% + var(--x)), calc(-50% + var(--y))) scale(1);
+      }
+
+      to {
+        opacity: 0;
+        transform: translate(calc(-50% + var(--x)), calc(-50% + var(--y) + 20px)) scale(1);
+      }
+    }
+
+    /* Flies out quickly, then falls slowly while it spins, like paper. */
+    @keyframes confetti-fly {
+      from {
+        opacity: 1;
+        transform: translate(-50%, -50%) rotate(0);
+      }
+
+      35% {
+        opacity: 1;
+        transform: translate(calc(-50% + var(--x)), calc(-50% + var(--y))) rotate(calc(var(--r) / 2));
+      }
+
+      to {
+        opacity: 0;
+        transform: translate(calc(-50% + var(--x) * 1.2), calc(-50% + var(--y) + 140px)) rotate(var(--r));
+      }
+    }
+
     @keyframes word-fade {
       from {
         opacity: 0;
@@ -217,6 +303,30 @@
       .balloon.is-popping {
         animation: balloon-fade 450ms ease-out;
       }
+
+      /* Without movement, only ワクワク appears and fades where it is. */
+      .confetti,
+      .burst-word:not(.is-main) {
+        display: none;
+      }
+
+      .burst-word.is-main {
+        animation: burst-fade 1600ms ease-out both;
+      }
+    }
+
+    @keyframes burst-fade {
+      from,
+      to {
+        opacity: 0;
+        transform: translate(-50%, -50%);
+      }
+
+      20%,
+      70% {
+        opacity: 1;
+        transform: translate(-50%, -50%);
+      }
     }
 
     @keyframes balloon-fade {
@@ -237,7 +347,10 @@
   <p class="lead-en">Let's inflate the balloon with everyone's excitement!</p>
 
   <main class="stage">
-    <div id="balloon" class="balloon" aria-hidden="true"></div>
+    <div class="balloon-area">
+      <div id="balloon" class="balloon" aria-hidden="true"></div>
+      <div id="burst" class="burst" aria-hidden="true"></div>
+    </div>
     <button id="click-button" class="wakuwaku-button" type="button">
       <span class="button-label">わくわく<br>ボタン</span>
       <span class="button-label-en">Excitement<br>Button</span>
@@ -251,6 +364,7 @@
 
   <script src="https://cdn.jsdelivr.net/npm/@microsoft/signalr@10.0.0/dist/browser/signalr.min.js"></script>
   <script src="realtime.js"></script>
+  <script src="words.js"></script>
   <script src="app.js"></script>
 </body>
 </html>
