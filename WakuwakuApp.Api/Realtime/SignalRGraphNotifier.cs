@@ -21,4 +21,11 @@ public class SignalRGraphNotifier(IHubContext<WakuwakuHub> hubContext) : IGraphN
     {
         return hubContext.Clients.All.SendAsync("SettingsChanged", cancellationToken);
     }
+
+    // 学習メモ: 範囲は通知に入れて送る。グラフ画面は開いた時刻の前後1時間を表示していて、DB の範囲は使わない。
+    // 「範囲が保存された」ことを値の比較で見分けると、同じ範囲で反映を押し直したときに気づけない。通知を分ければ、押すたびに必ず届く。
+    public Task NotifyGraphRangeChangedAsync(GraphRange range, CancellationToken cancellationToken)
+    {
+        return hubContext.Clients.All.SendAsync("GraphRangeChanged", range, cancellationToken);
+    }
 }

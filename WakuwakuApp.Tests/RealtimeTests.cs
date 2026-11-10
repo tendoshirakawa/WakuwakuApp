@@ -151,8 +151,23 @@ public class RealtimeTests
         var service = new SettingsService(new FakeEventSettingRepository(new EventSetting()), notifier);
 
         await service.SaveViewerCountAsync(10, CancellationToken.None);
+
+        Assert.Equal(1, notifier.SettingsChangedCount);
+        Assert.Empty(notifier.SentRanges);
+    }
+
+    // The range goes in the message, and saving the same range again sends it again,
+    // so that a page opened later can be brought to the same range.
+    [Fact]
+    public async Task Saving_a_range_sends_it_every_time()
+    {
+        var notifier = new FakeGraphNotifier();
+        var service = new SettingsService(new FakeEventSettingRepository(new EventSetting()), notifier);
+
+        await service.SaveGraphRangeAsync(Now, Now.AddHours(1), CancellationToken.None);
         await service.SaveGraphRangeAsync(Now, Now.AddHours(1), CancellationToken.None);
 
-        Assert.Equal(2, notifier.SettingsChangedCount);
+        Assert.Equal([new GraphRange(Now, Now.AddHours(1)), new GraphRange(Now, Now.AddHours(1))], notifier.SentRanges);
+        Assert.Equal(0, notifier.SettingsChangedCount);
     }
 }

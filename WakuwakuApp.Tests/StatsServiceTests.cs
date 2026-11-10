@@ -235,15 +235,17 @@ public class StatsServiceTests
     }
 
     [Fact]
-    public async Task Without_a_set_range_the_last_two_hours_are_shown()
+    public async Task Without_a_set_range_an_hour_either_side_of_now_is_shown()
     {
         var service = CreateService(new FakeClickRepository(), null, null, Utc(12, 30, 45));
 
         var stats = await service.GetAsync(CancellationToken.None);
 
-        Assert.Equal(Utc(10, 31), stats.From);
-        Assert.Equal(Utc(12, 31), stats.To);
+        Assert.Equal(Utc(11, 30), stats.From);
+        Assert.Equal(Utc(13, 30), stats.To);
         Assert.Equal(120, stats.Minutes.Count);
+        // The current minute is inside the range, so a click made now appears on the graph.
+        Assert.Contains(stats.Minutes, m => m.Minute == Utc(12, 30));
     }
 
     [Fact]
@@ -253,6 +255,30 @@ public class StatsServiceTests
 
         var stats = await service.GetAsync(CancellationToken.None);
 
-        Assert.Equal(Utc(10, 1), stats.From);
+        Assert.Equal(Utc(11, 0), stats.From);
+    }
+
+    [Fact]
+    public async Task A_given_range_is_used_instead_of_the_saved_one()
+    {
+        var clicks = new FakeClickRepository();
+        var service = CreateService(clicks, Utc(8, 0), Utc(9, 0));
+
+        var stats = await service.GetAsync(Utc(10, 0, 30), Utc(10, 2, 15), CancellationToken.None);
+
+        Assert.Equal(Utc(10, 0), stats.From);
+        Assert.Equal(Utc(10, 3), stats.To);
+        Assert.Equal(Utc(10, 0), clicks.RequestedFrom);
+        Assert.Equal(Utc(10, 3), clicks.RequestedTo);
+    }
+
+    [Fact]
+    public async Task A_given_range_still_uses_the_saved_viewer_count()
+    {
+        var service = CreateServiceWithViewers(4, new MinuteOffsetCount(0, 8));
+
+        var stats = await service.GetAsync(Utc(10, 0), Utc(10, 1), CancellationToken.None);
+
+        Assert.Equal(2, stats.ClicksPerViewer);
     }
 }

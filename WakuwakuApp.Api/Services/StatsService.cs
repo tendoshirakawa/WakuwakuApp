@@ -13,13 +13,29 @@ public class StatsService(
     ISegmentRepository segmentRepository,
     TimeProvider timeProvider) : IStatsService
 {
-    // The range to show when nobody has set one yet.
-    private static readonly TimeSpan DefaultRange = TimeSpan.FromHours(2);
+    // When nobody has set a range, the graph shows this much time before and after now.
+    private static readonly TimeSpan DefaultHalfRange = TimeSpan.FromHours(1);
 
-    public async Task<ClickStats> GetAsync(CancellationToken cancellationToken)
+    public Task<ClickStats> GetAsync(CancellationToken cancellationToken)
     {
+        return GetForRangeAsync(null, cancellationToken);
+    }
+
+    public Task<ClickStats> GetAsync(DateTime from, DateTime to, CancellationToken cancellationToken)
+    {
+        return GetForRangeAsync((from, to), cancellationToken);
+    }
+
+    // Uses the given range, or the saved one when none is given.
+    private async Task<ClickStats> GetForRangeAsync(
+        (DateTime From, DateTime To)? requestedRange,
+        CancellationToken cancellationToken)
+    {
+        // The setting is read even for a given range, because it holds the viewer count.
         var setting = await settingRepository.GetAsync(cancellationToken);
-        var (from, to) = GetRange(setting);
+        var (from, to) = requestedRange is { } range
+            ? (FloorToMinute(range.From), CeilingToMinute(range.To))
+            : GetSavedRange(setting);
 
         var counts = await clickRepository.GetCountsPerMinuteAsync(from, to, cancellationToken);
         var countByOffset = counts.ToDictionary(c => c.MinuteOffset, c => c.Count);
@@ -80,16 +96,17 @@ public class StatsService(
             .ToList();
     }
 
-    private (DateTime From, DateTime To) GetRange(EventSetting setting)
+    private (DateTime From, DateTime To) GetSavedRange(EventSetting setting)
     {
         if (setting.GraphStartAt is { } startAt && setting.GraphEndAt is { } endAt)
         {
             return (FloorToMinute(startAt), CeilingToMinute(endAt));
         }
 
-        // The current minute is included so that a new click appears on the graph.
-        var to = FloorToMinute(timeProvider.GetUtcNow().UtcDateTime).AddMinutes(1);
-        return (to - DefaultRange, to);
+        // Now is cut to the start of its minute, so the current minute is inside the range and a new click appears on the graph.
+        // graph.js works out the same range when the page is opened.
+        var now = FloorToMinute(timeProvider.GetUtcNow().UtcDateTime);
+        return (now - DefaultHalfRange, now + DefaultHalfRange);
     }
 
     // 学習メモ: DateTime.Ticks は時刻を整数にしたもの。1分の Ticks で割った余りを引くと、秒以下を切り捨てられる。

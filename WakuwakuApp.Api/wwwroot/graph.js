@@ -3,6 +3,9 @@
 // The color of a minute that belongs to no session.
 const NO_SEGMENT_COLOR = "#ff8cc8";
 
+// When the page is opened, the graph shows this much time before and after now.
+const HALF_RANGE_MS = 60 * 60 * 1000;
+
 const chartTitle = document.getElementById("chart-title");
 const chartCanvas = document.getElementById("click-chart");
 const errorMessage = document.getElementById("error-message");
@@ -34,6 +37,11 @@ let savedViewerCount = "";
 
 // The newest total of clicks seen, used to ignore a late balloon response.
 let latestTotalClicks = null;
+
+// The range this page shows, as UTC times. It starts as an hour either side of the time the page was opened,
+// and changes when a GraphRangeChanged message arrives, which the server sends each time someone presses Apply.
+// A range saved while this page is not connected is not shown, in the same way as a range saved before the page was opened.
+let viewRange = null;
 
 // Whether a form has changes that have not been saved. Updates from other pages leave these forms alone.
 let hasUnsavedViewerCount = false;
@@ -161,7 +169,8 @@ const loadGraph = runOneAtATime(async () => {
   try {
     // 学習メモ: Promise.all は2つのリクエストを同時に送り、両方の応答がそろってから次へ進む。
     // どちらかが失敗すると全体が失敗して catch に進むので、片方だけ新しいデータで描くことはない。
-    [latestStats, latestSegments] = await Promise.all([getJson("/api/stats"), getJson("/api/segments")]);
+    const statsUrl = `/api/stats?from=${encodeURIComponent(viewRange.from)}&to=${encodeURIComponent(viewRange.to)}`;
+    [latestStats, latestSegments] = await Promise.all([getJson(statsUrl), getJson("/api/segments")]);
     drawLegend();
     drawChart();
     clearError("graph");
@@ -246,7 +255,27 @@ function toggleView() {
   drawChart();
 }
 
-// Puts the saved settings into the viewer input and the range form.
+// Shows an hour either side of now, in the graph and in the range form. This runs once, when the page is opened.
+// 学習メモ: setSeconds(0, 0) で秒とミリ秒を0にし、分の始まりにそろえる。今の分が範囲に入るので、押した分がすぐ棒に出る。
+// サーバーも、範囲が送られず保存もされていないときは、同じ前後1時間を使う(StatsService)。
+function showRangeAroundNow() {
+  const now = new Date();
+  now.setSeconds(0, 0);
+  setViewRange(
+    new Date(now.getTime() - HALF_RANGE_MS).toISOString(),
+    new Date(now.getTime() + HALF_RANGE_MS).toISOString());
+}
+
+// Changes the range this page shows, and puts it in the form unless the form has changes that have not been saved.
+function setViewRange(from, to) {
+  viewRange = { from, to };
+  if (!hasUnsavedRange) {
+    rangeStart.value = toInputValue(from);
+    rangeEnd.value = toInputValue(to);
+  }
+}
+
+// Puts the saved viewer count into its input. The saved range is not used here (see viewRange).
 // 学習メモ: フォーカスではなく「未保存の変更があるか」で判断する。
 // フォーカスで判断すると、別の欄の反映で通知が来たときに、書きかけの欄が DB の値で消えてしまう。
 const loadSettings = runOneAtATime(async () => {
@@ -257,10 +286,7 @@ const loadSettings = runOneAtATime(async () => {
     if (!hasUnsavedViewerCount) {
       viewerCount.value = savedViewerCount;
     }
-    if (settings.graphStartAt && settings.graphEndAt && !hasUnsavedRange) {
-      rangeStart.value = toInputValue(settings.graphStartAt);
-      rangeEnd.value = toInputValue(settings.graphEndAt);
-    }
+
     clearError("settings");
   } catch {
     setError("settings", "設定を読み込めませんでした");
@@ -418,15 +444,17 @@ function cancelViewerCountEdit() {
 
 function saveRange(event) {
   event.preventDefault();
+  const range = { startAt: toUtc(rangeStart.value), endAt: toUtc(rangeEnd.value) };
   applySettings(
     "/api/settings/graph-range",
-    { startAt: toUtc(rangeStart.value), endAt: toUtc(rangeEnd.value) },
+    range,
     rangeSubmit,
     rangeMessage,
     "終了は開始より後で、範囲は24時間以内にしてください",
     () => {
+      // The GraphRangeChanged message also sets this, but it may come after the graph is redrawn below.
       hasUnsavedRange = false;
-      loadSettings();
+      setViewRange(range.startAt, range.endAt);
     });
 }
 
@@ -468,6 +496,7 @@ segmentForm.addEventListener("submit", saveSegments);
 viewToggle.addEventListener("click", toggleView);
 viewerCount.addEventListener("change", saveViewerCount);
 
+showRangeAroundNow();
 refreshAll();
 startRealtime({
   handlers: {
@@ -475,7 +504,11 @@ startRealtime({
       drawPopCount(balloon);
       loadGraph();
     },
-    SettingsChanged: refreshAll
+    SettingsChanged: refreshAll,
+    GraphRangeChanged: (range) => {
+      setViewRange(range.startAt, range.endAt);
+      loadGraph();
+    }
   },
   onConnected: () => {
     clearError("realtime");

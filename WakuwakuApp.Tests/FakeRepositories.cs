@@ -91,6 +91,7 @@ public class FakeGraphNotifier : IGraphNotifier
 {
     public int ClicksChangedCount { get; private set; }
     public int SettingsChangedCount { get; private set; }
+    public List<GraphRange> SentRanges { get; } = [];
     public BalloonState? LastBalloon { get; private set; }
     public Exception? SendError { get; set; }
 
@@ -109,6 +110,12 @@ public class FakeGraphNotifier : IGraphNotifier
     public Task NotifySettingsChangedAsync(CancellationToken cancellationToken)
     {
         SettingsChangedCount++;
+        return Task.CompletedTask;
+    }
+
+    public Task NotifyGraphRangeChangedAsync(GraphRange range, CancellationToken cancellationToken)
+    {
+        SentRanges.Add(range);
         return Task.CompletedTask;
     }
 }

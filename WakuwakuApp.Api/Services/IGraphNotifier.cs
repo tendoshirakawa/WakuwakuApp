@@ -13,5 +13,13 @@ public interface IGraphNotifier
     /// </summary>
     Task NotifyClicksChangedAsync(BalloonState balloon, CancellationToken cancellationToken);
 
+    /// <summary>
+    /// Tells pages that the viewer count or the sessions were saved. Pages read them again.
+    /// </summary>
     Task NotifySettingsChangedAsync(CancellationToken cancellationToken);
+
+    /// <summary>
+    /// Sends a graph range that was just saved, so that every open page shows it.
+    /// </summary>
+    Task NotifyGraphRangeChangedAsync(GraphRange range, CancellationToken cancellationToken);
 }

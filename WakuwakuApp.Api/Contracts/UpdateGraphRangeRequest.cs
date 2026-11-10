@@ -22,17 +22,30 @@ public record UpdateGraphRangeRequest(
             yield break; // [Required] reports this case.
         }
 
-        if (!AllowedTimes.Contains(StartAt.Value) || !AllowedTimes.Contains(EndAt.Value))
+        if (FindProblem(StartAt.Value, EndAt.Value) is { } problem)
         {
-            yield return new ValidationResult(AllowedTimes.Message, [nameof(StartAt), nameof(EndAt)]);
+            yield return new ValidationResult(problem, [nameof(StartAt), nameof(EndAt)]);
         }
-        else if (EndAt <= StartAt)
+    }
+
+    /// <summary>
+    /// Returns what is wrong with a graph range, or null when it can be used.
+    /// StatsQuery uses the same rules, so a range that can be saved can also be shown.
+    /// </summary>
+    public static string? FindProblem(DateTimeOffset start, DateTimeOffset end)
+    {
+        if (!AllowedTimes.Contains(start) || !AllowedTimes.Contains(end))
         {
-            yield return new ValidationResult("EndAt must be after StartAt.", [nameof(EndAt)]);
+            return AllowedTimes.Message;
         }
-        else if (EndAt - StartAt > MaxRange)
+        if (end <= start)
         {
-            yield return new ValidationResult("The range must be 24 hours or less.", [nameof(EndAt)]);
+            return "The end must be after the start.";
         }
+        if (end - start > MaxRange)
+        {
+            return "The range must be 24 hours or less.";
+        }
+        return null;
     }
 }

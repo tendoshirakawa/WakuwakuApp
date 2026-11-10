@@ -20,7 +20,7 @@ public class SettingsService(
         await settingRepository.SaveGraphRangeAsync(startAt, endAt, cancellationToken);
 
         // The save is finished, so other pages are told even if this request is cancelled now.
-        await notifier.NotifySettingsChangedAsync(CancellationToken.None);
+        await notifier.NotifyGraphRangeChangedAsync(new GraphRange(startAt, endAt), CancellationToken.None);
     }
 
     public async Task SaveViewerCountAsync(int viewerCount, CancellationToken cancellationToken)
