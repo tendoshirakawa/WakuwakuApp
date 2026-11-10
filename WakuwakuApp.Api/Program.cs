@@ -7,6 +7,13 @@ using WakuwakuApp.Api.Repositories;
 using WakuwakuApp.Api.Services;
 
 // The app starts here. This file connects the parts of the app together.
+// 学習メモ: サーバーを立てる行は、この CreateBuilder と、一番下の app.Run の2つ。
+// CreateBuilder は、ASP.NET Core に入っている Web サーバー(Kestrel)を使う準備をする。Kestrel はどこにも書かなくても既定で選ばれる。
+// Kestrel が使えるのは、.csproj の1行目が Sdk="Microsoft.NET.Sdk.Web" だから。この SDK は ASP.NET Core 一式(Microsoft.AspNetCore.App)を自動で参照する。
+// SignalR、レート制限、静的ファイルの配信もその中に入っていて、NuGet で足さなくてよい。OpenApi と EF Core は入っていないので、.csproj で足している。
+// どのポートで待つかは、Properties\launchSettings.json の applicationUrl で決まる。Visual Studio や dotnet run が、その値を環境変数 ASPNETCORE_URLS としてアプリに渡す。
+// 「https」のプロファイルは 7121(HTTPS)と 5152(HTTP)の2つ、「http」のプロファイルは 5152 だけを開く。番号はプロジェクトを作ったときにランダムに決まったもの。
+// 何も指定がなければ http://localhost:5000 で待つ。
 var builder = WebApplication.CreateBuilder(args);
 
 builder.Services.AddControllers();
@@ -62,9 +69,17 @@ if (app.Environment.IsDevelopment())
     app.MapOpenApi();
 }
 
+// 学習メモ: HTTP で来たリクエストに「HTTPS の URL へ行って」と返す(307、リダイレクト)。ブラウザが頼み直すので、アドレス欄が 5152 から 7121 に変わる。
+// 「http」のプロファイルで起動したときは HTTPS のポートがないので、移さずにそのまま処理する。
 app.UseHttpsRedirection();
 
 // Serve the page and script in the wwwroot folder. "/" opens index.html.
+// 学習メモ: UseDefaultFiles は、URL がフォルダ("/" など)なら index.html などがあるか調べ、あれば URL を "/index.html" に書き換える。ファイルは返さない。
+// 書き換えはサーバーの中だけで起きる(リライト)。ブラウザは知らないので、アドレス欄は "/" のまま。上の UseHttpsRedirection(リダイレクト)とはここが違う。
+// UseStaticFiles は、URL と同じ名前のファイルが wwwroot にあれば、そのまま返す。graph.html も app.js も同じ扱いで、特別な設定はない。
+// 見つからなければ何もせず次へ回すので、/api/... は下の Controller に届く。
+// UseDefaultFiles を先に書く。逆にすると、書き換える前に UseStaticFiles を通ってしまい、"/" が 404 になる。
+// Chart.js と SignalR のブラウザ用の部品は、ここを通らない。HTML の script タグで、ブラウザが CDN から直接読み込む。
 app.UseDefaultFiles();
 app.UseStaticFiles();
 
@@ -76,4 +91,9 @@ app.UseRateLimiter();
 app.MapControllers();
 app.MapHub<WakuwakuHub>("/hubs/wakuwaku");
 
+// 学習メモ: ここで Kestrel がポートを開き、リクエストを待ち始める。ログの "Now listening on: ..." はこのときに出る。
+// ポートが開いているのは、このプログラムが動いている間だけ。既定の設定では、ブラウザのタブを閉じても止まらない。
+// (Visual Studio の「ブラウザー ウィンドウを閉じたときにデバッガーを停止する」をオンにすると、閉じたときに止まる)
+// Visual Studio の停止ボタン、コンソールでの Ctrl+C、プロセスの終了で止まり、ポートも閉じる。
+// アプリが動いている間は、bin の exe が使用中になるので、Debug のビルドやテストが失敗する。そのときは -c Release で試す。
 app.Run();

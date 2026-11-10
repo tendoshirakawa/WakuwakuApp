@@ -1,3 +1,7 @@
+# 学習メモ: Visual Studio でこのファイルを開くと、POST や GET の行の1つ上に、灰色の小さな文字で「要求の送信 | デバッグ」が出る。
+# 押すと、そのリクエストを送り、右側に返事(ステータス、ヘッダー、JSON)を表示する。先にアプリを起動しておく。
+# ### はリクエストの区切り。区切りごとにリンクが1つ出る。
+# POST と PUT は DB に保存する。特に PUT /api/segments は、全セッションの名前と時刻を下の値で上書きする。読むだけなら GET を押す。
 @WakuwakuApp.Api_HostAddress = http://localhost:5152
 
 POST {{WakuwakuApp.Api_HostAddress}}/api/clicks
@@ -24,6 +28,9 @@ Content-Type: application/json
 ###
 
 GET {{WakuwakuApp.Api_HostAddress}}/api/segments
+
+###
+GET {{WakuwakuApp.Api_HostAddress}}/api/balloon
 
 ###
 
